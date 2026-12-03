@@ -25,7 +25,7 @@ info marcador). `GlobalHotkeyService` para el atajo alternativo (RegisterHotKey)
 Se apaga con setting. Unhook garantizado al salir. Ver RESEARCH §Hotkeys.
 **Verifica:** manual: Win abre/cierra, Win+E, Win+D, Win+Shift+S siguen andando y el Inicio de Windows no aparece. Tests unitarios de la máquina de estados del interceptor (pura, sin hook).
 
-### [ ] T3 · Ventana launcher y vistas · medium
+### [x] T3 · Ventana launcher y vistas · medium
 UI según SPEC §Diseño y los mockups aprobados: posicionamiento sobre la barra de tareas del monitor del cursor,
 animación, SearchBox, vista Inicio (anclados, recientes, categorías), vista Resultados (lista virtualizada con
 secciones y tarjeta de calculadora), panel de acciones Ctrl+K, footer con usuario y menú de energía, y navegación
@@ -107,3 +107,5 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T4: `SearchEngine` espera a todos los providers antes de devolver (no hay resultados progresivos). Alcanza porque los providers lentos solo hacen consultas con LIMIT. Si archivos o portapapeles superan 16 ms, se pasa a resultados por provider (T8/T9). El debounce de 30 ms y la cancelación los hace el ViewModel (T3).
 - T4: Frecencia guardada como suma acumulada con el último timestamp (O(1)). Settings con `{get;set;}` por la source-gen. El `FrecencyStore` carga en el constructor, así que se crea fuera del hilo UI.
 - T6: sin prefijo, `12/03` y `1/2` se toman como fechas y `2024-12-03` o `555-1234` como no-matemática, así que no dan resultado; con `=` se calcula todo. La coma siempre es separador decimal, salvo dentro de `min(`/`max(`. Atajos: Enter copia el resultado y Ctrl+Shift+C copia la expresión. Unidades de datos en base 1000 (kb, mb) y 1024 (kib, mib).
+- T3: `RenderMode.SoftwareOnly` reduce unos 30 MB de RAM (oculto: 54,5 MB de private bytes; abierto: 101 MB). La contra es que Mica no se ve: el fondo queda gris oscuro plano. Lo acepto por la prioridad de RAM; si el usuario quiere Mica, se saca esa línea en `App.OnStartup`. El foco real queda siempre en el SearchBox y las zonas se manejan desde el ViewModel. El panel de acciones y el menú de energía son overlays dentro de la ventana, no Popups. Se agregó la interfaz `IAppLauncher`.
+- T3: queda pendiente un umbral mínimo de score por provider ("vs" matchea "Explorador de archivos"). Se aplica en T5.

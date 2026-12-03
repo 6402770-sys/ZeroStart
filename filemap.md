@@ -42,3 +42,16 @@ tests/ZeroStart.Core.Tests/{Search,Storage,Settings}/ — tests del motor, stora
 src/ZeroStart.Core/Calc/ — calculadora: Lexer, Parser (evaluación directa), Units, NumberFormatter (cultura), CalculatorEngine, CalculatorProvider
 src/ZeroStart.Core/Clipboard/IClipboardWriter.cs — escribir texto al portapapeles (la implementa App/Platform)
 tests/ZeroStart.Core.Tests/Calc/ — 251 casos de calculadora
+src/ZeroStart.Core/Apps/IAppCatalog.cs — IAppCatalog (Apps, Changed) y AppEntry (Id "app:…", Name, Category, Icon, Prepared)
+src/ZeroStart.Core/Apps/IAppLauncher.cs — IAppLauncher: lanza una app del catálogo desde la vista Inicio (T5 lo implementa)
+src/ZeroStart.Core/Apps/Categories.cs — categorías por defecto con su glifo Fluent y GlyphFor
+src/ZeroStart.Core/Icons/IIconSource.cs — IIconSource: ruta de PNG por IconRef y tamaño (T5 lo implementa en Platform)
+src/ZeroStart.Core/Commands/IPowerCommands.cs — Lock/Sleep/SignOut/Restart/Shutdown para el menú de energía (T7)
+src/ZeroStart.Platform/Identity/UserInfo.cs — nombre para mostrar del usuario (GetUserNameEx NameDisplay, fallback UserName)
+src/ZeroStart.App/Backend.cs — BackendLoader: crea FrecencyStore + SearchEngine en un hilo del pool al arrancar
+src/ZeroStart.App/Converters.cs — conversores de visibilidad (inverso de bool, no vacío)
+src/ZeroStart.App/Icons/IconImageCache.cs — caché LRU (300) de BitmapImage congelados con DecodePixelWidth
+src/ZeroStart.App/Icons/IconView.cs — ícono liviano (OnRender): glifo Fluent o imagen del caché, carga solo al realizarse
+src/ZeroStart.App/ViewModels/LauncherViewModel.cs — estado del launcher: búsqueda con debounce, Inicio, categorías, zonas, panel Ctrl+K, anclados
+src/ZeroStart.App/ViewModels/RowViewModels.cs — view-models de filas/tiles/acciones y RelativeTime
+src/ZeroStart.App/Dev/ — TEMPORAL T3: FakeAppCatalog, FakeIconSource, DemoSearchProvider (+ web), NoopPowerCommands/NoopAppLauncher

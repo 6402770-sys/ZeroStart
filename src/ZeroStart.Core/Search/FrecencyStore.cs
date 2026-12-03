@@ -57,6 +57,24 @@ public sealed class FrecencyStore : IAsyncDisposable
         return Math.Min(1.0, sum / Saturation);
     }
 
+    /// <summary>Los <paramref name="count"/> items lanzados más recientemente (último lanzamiento primero).</summary>
+    public IReadOnlyList<(string Id, DateTimeOffset At)> Recent(int count)
+    {
+        if (count <= 0) return [];
+        (string Id, long Ts)[] all;
+        lock (_gate)
+        {
+            all = new (string, long)[_items.Count];
+            int i = 0;
+            foreach (var kv in _items) all[i++] = (kv.Key, kv.Value.Ts);
+        }
+        Array.Sort(all, static (a, b) => b.Ts.CompareTo(a.Ts));
+        int n = Math.Min(count, all.Length);
+        var result = new (string, DateTimeOffset)[n];
+        for (int i = 0; i < n; i++) result[i] = (all[i].Id, DateTimeOffset.FromUnixTimeSeconds(all[i].Ts));
+        return result;
+    }
+
     /// <summary>Espera a que se persistan los lanzamientos encolados hasta ahora.</summary>
     public Task FlushAsync()
     {

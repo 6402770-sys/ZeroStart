@@ -81,4 +81,27 @@ public sealed class FrecencyStoreTests : IDisposable
         q.CommandText = "SELECT COUNT(*) FROM launches";
         Convert.ToInt64(q.ExecuteScalar()).Should().Be(50);
     }
+
+    [Fact]
+    public async Task Recent_ReturnsLastLaunchFirst_WithTimestamps()
+    {
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var clock = new FakeClock(start);
+        await using var s = new FrecencyStore(Db, clock);
+        s.Record("a");
+        clock.Now = start.AddMinutes(1);
+        s.Record("b");
+        clock.Now = start.AddMinutes(2);
+        s.Record("c");
+        clock.Now = start.AddMinutes(3);
+        s.Record("a"); // a vuelve al tope
+
+        var recent = s.Recent(2);
+        recent.Should().HaveCount(2);
+        recent[0].Id.Should().Be("a");
+        recent[0].At.Should().Be(start.AddMinutes(3));
+        recent[1].Id.Should().Be("c");
+        s.Recent(10).Should().HaveCount(3);
+        s.Recent(0).Should().BeEmpty();
+    }
 }

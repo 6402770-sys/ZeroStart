@@ -1,7 +1,12 @@
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using ZeroStart.App.ViewModels;
 using ZeroStart.Platform.Windowing;
 
 namespace ZeroStart.App;
@@ -9,11 +14,31 @@ namespace ZeroStart.App;
 public partial class LauncherWindow : Window
 {
     private const double BottomMarginDip = 12;
+    private const string PinFormat = "zs-pin";
+
+    private static readonly DoubleAnimation SlideIn = Frozen(new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(120)));
+    private static readonly DoubleAnimation FadeIn = Frozen(new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+
+    private readonly LauncherViewModel _vm;
     private nint _hwnd;
     private long _lastAutoHideTicks;
+    private Point _dragOrigin;
+    private TileVm? _dragCandidate;
+    private bool _dragged;
+    private Point _lastMouse;
 
-    public LauncherWindow()
+    private static DoubleAnimation Frozen(DoubleAnimation a)
     {
+        a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+        a.FillBehavior = FillBehavior.Stop;
+        a.Freeze();
+        return a;
+    }
+
+    public LauncherWindow(LauncherViewModel vm)
+    {
+        _vm = vm;
+        DataContext = vm;
         InitializeComponent();
         // El HWND se crea una sola vez, sin mostrar la ventana.
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
@@ -22,7 +47,11 @@ public partial class LauncherWindow : Window
         WindowEffects.ApplyDarkMicaRounded(_hwnd);
 
         Deactivated += (_, _) => { _lastAutoHideTicks = Environment.TickCount64; Hide(); };
+        IsVisibleChanged += (_, e) => { if (e.NewValue is false) vm.OnHidden(); };
         PreviewKeyDown += OnPreviewKeyDown;
+        vm.HideRequested += Hide;
+        vm.FocusSearchRequested += () => SearchBox.Focus();
+        vm.PropertyChanged += OnVmPropertyChanged;
     }
 
     public void Toggle()
@@ -41,20 +70,205 @@ public partial class LauncherWindow : Window
 
     private void ShowLauncher()
     {
+        _vm.OnShown();
         WindowPlacement.PlaceBottomCenterOnCursorMonitor(_hwnd, Width, Height, BottomMarginDip);
         Show();
         ForegroundWindow.ForceForeground(_hwnd);
         Activate();
         SearchBox.Focus();
-        SearchBox.SelectAll();
+        // Entrada: slide-up de 12 px + fade, 120 ms (sobre el elemento raíz, no la ventana).
+        RootShift.BeginAnimation(TranslateTransform.YProperty, SlideIn);
+        Root.BeginAnimation(OpacityProperty, FadeIn);
     }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(LauncherViewModel.SelectedItem) when _vm.SelectedItem is { } item:
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, () => ResultList.ScrollIntoView(item));
+                break;
+            case nameof(LauncherViewModel.SelectedCategoryRow) when _vm.SelectedCategoryRow is { } row:
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, () => CategoryList.ScrollIntoView(row));
+                break;
+            case nameof(LauncherViewModel.PanelMode):
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+                {
+                    if (_vm.PanelMode == PanelMode.Actions) PanelFilterBox.Focus();
+                    else SearchBox.Focus();
+                });
+                break;
+        }
+    }
+
+    // --- Teclado ------------------------------------------------------------------------------------------------
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var mods = Keyboard.Modifiers;
+        bool ctrl = mods == ModifierKeys.Control;
+
+        if (_vm.IsPanelOpen)
         {
-            Hide();
+            switch (key)
+            {
+                case Key.Escape: _vm.ClosePanel(); break;
+                case Key.Down: _vm.MovePanel(1); break;
+                case Key.Up: _vm.MovePanel(-1); break;
+                case Key.Enter: _vm.RunPanelSelected(); break;
+                case Key.K when ctrl: _vm.ClosePanel(); break;
+                default:
+                    // El menú de energía no tiene filtro: no dejar pasar texto a la búsqueda.
+                    if (_vm.PanelMode == PanelMode.Power && key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftShift
+                            or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)) break;
+                    return;
+            }
             e.Handled = true;
+            return;
         }
+
+        switch (key)
+        {
+            case Key.Escape:
+                if (_vm.Escape()) Hide();
+                e.Handled = true;
+                return;
+            case Key.Down when mods == ModifierKeys.None: e.Handled = _vm.MoveVertical(1); return;
+            case Key.Up when mods == ModifierKeys.None: e.Handled = _vm.MoveVertical(-1); return;
+            case Key.Left when mods == ModifierKeys.None: e.Handled = _vm.MoveHorizontal(-1); return;
+            case Key.Right when mods == ModifierKeys.None: e.Handled = _vm.MoveHorizontal(1); return;
+            case Key.Tab when mods is ModifierKeys.None or ModifierKeys.Shift:
+                _vm.CycleZone(mods == ModifierKeys.Shift);
+                e.Handled = true;
+                return;
+            case Key.Enter:
+                if (!_vm.TryRunShortcut(key, mods))
+                {
+                    if (mods == ModifierKeys.None) _vm.ActivateSelected(false);
+                    else if (ctrl) _vm.ActivateSelected(true);
+                }
+                e.Handled = true;
+                return;
+            case Key.K when ctrl:
+                _vm.TogglePanel();
+                e.Handled = true;
+                return;
+            case Key.Back when mods == ModifierKeys.None && _vm.Text.Length == 0 && _vm.IsCategoryView:
+                _vm.CloseCategory();
+                e.Handled = true;
+                return;
+        }
+
+        if (ctrl && PinnedIndex(key) is int n)
+        {
+            _vm.OpenPinned(n);
+            e.Handled = true;
+            return;
+        }
+        if (mods != ModifierKeys.None && _vm.TryRunShortcut(key, mods)) e.Handled = true;
     }
+
+    private static int? PinnedIndex(Key key) => key switch
+    {
+        >= Key.D1 and <= Key.D9 => key - Key.D1,
+        >= Key.NumPad1 and <= Key.NumPad9 => key - Key.NumPad1,
+        _ => null,
+    };
+
+    private void SearchBox_PreviewTextInput(object sender, TextCompositionEventArgs e) => _vm.FocusSearchZone();
+
+    // --- Mouse --------------------------------------------------------------------------------------------------
+
+    private static T? Ctx<T>(object sender) where T : class => (sender as FrameworkElement)?.DataContext as T;
+
+    private void Tile_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragged = false;
+        _dragOrigin = e.GetPosition(null);
+        _dragCandidate = Ctx<TileVm>(sender);
+    }
+
+    private void Tile_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _dragCandidate is not { App: { } app } || _vm.IsCategoryView) return;
+        var d = e.GetPosition(null) - _dragOrigin;
+        if (Math.Abs(d.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _dragged = true;
+        _dragCandidate = null;
+        DragDrop.DoDragDrop((DependencyObject)sender, new DataObject(PinFormat, app.Id), DragDropEffects.Move);
+    }
+
+    private void Tile_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragCandidate = null;
+        if (_dragged) { _dragged = false; return; }
+        if (Ctx<TileVm>(sender) is { } t) _vm.ActivateTile(t);
+    }
+
+    private void Tile_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(PinFormat) && !_vm.IsCategoryView ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Tile_Drop(object sender, DragEventArgs e)
+    {
+        if (_vm.IsCategoryView || e.Data.GetData(PinFormat) is not string id || Ctx<TileVm>(sender) is not { } target) return;
+        if (target.App?.Id != id) _vm.MovePinned(id, target);
+        e.Handled = true;
+    }
+
+    private void Recent_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<RecentVm>(sender) is { } r) _vm.ActivateRecent(r);
+    }
+
+    private void Category_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<CategoryVm>(sender) is { } c) _vm.OpenCategoryByName(c.Name);
+    }
+
+    private void Breadcrumb_MouseUp(object sender, MouseButtonEventArgs e) => _vm.CloseCategory();
+
+    private bool MouseReallyMoved(MouseEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        if (p == _lastMouse) return false;
+        _lastMouse = p;
+        return true;
+    }
+
+    private void Row_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (MouseReallyMoved(e) && Ctx<ItemRowVm>(sender) is { } r) _vm.SelectRow(r);
+    }
+
+    private void Row_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<ItemRowVm>(sender) is not { } r) return;
+        _vm.SelectRow(r);
+        _vm.ActivateSelected(false);
+    }
+
+    private void PanelItem_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (MouseReallyMoved(e) && Ctx<ActionVm>(sender) is { } a) _vm.SelectPanelItem(a);
+    }
+
+    private void PanelItem_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<ActionVm>(sender) is { } a) _vm.RunPanelItem(a);
+    }
+
+    private void PanelBackdrop_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _vm.ClosePanel();
+        SearchBox.Focus();
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e) => _vm.RequestSettings();
+
+    private void Power_Click(object sender, RoutedEventArgs e) => _vm.TogglePowerMenu();
 }

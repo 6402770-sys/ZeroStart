@@ -1,0 +1,145 @@
+using System.Windows.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
+using ZeroStart.Core.Apps;
+using ZeroStart.Core.Search;
+
+namespace ZeroStart.App.ViewModels;
+
+public abstract partial class SelectableVm : ObservableObject
+{
+    [ObservableProperty] private bool _isSelected;
+}
+
+/// <summary>Tile de la grilla (anclados o categoría). <see cref="IsAddTile"/> = "+ Anclar".</summary>
+public sealed class TileVm(AppEntry? app) : SelectableVm
+{
+    public AppEntry? App { get; } = app;
+    public bool IsAddTile => App is null;
+    public string Name => App?.Name ?? "Anclar";
+    public IconRef? Icon => App?.Icon;
+}
+
+public sealed class TileRowVm(IReadOnlyList<TileVm> tiles)
+{
+    public IReadOnlyList<TileVm> Tiles { get; } = tiles;
+}
+
+public sealed class RecentVm(AppEntry app, string when) : SelectableVm
+{
+    public AppEntry App { get; } = app;
+    public string Name => App.Name;
+    public IconRef Icon => App.Icon;
+    public string When { get; } = when;
+}
+
+public sealed class CategoryVm(string name, int count) : SelectableVm
+{
+    public string Name { get; } = name;
+    public int Count { get; } = count;
+    public IconRef Icon { get; } = IconRef.FromGlyph(Categories.GlyphFor(name));
+}
+
+/// <summary>Una acción lista para mostrar/ejecutar. <see cref="IsExtra"/> = agregada por la UI (ej. Anclar).</summary>
+public sealed class ActionVm : SelectableVm
+{
+    public ActionVm(string? resultId, string? section, string title, string? chip, Func<ActionContext, Task> execute,
+        bool destructive = false, bool isExtra = false, Shortcut? shortcut = null)
+    {
+        ResultId = resultId;
+        Section = section;
+        Title = title;
+        Chip = chip;
+        Execute = execute;
+        Destructive = destructive;
+        IsExtra = isExtra;
+        if (shortcut is not null && TryParseKey(shortcut.Key, out var k))
+        {
+            Key = k;
+            Mods = (shortcut.Ctrl ? ModifierKeys.Control : 0) | (shortcut.Shift ? ModifierKeys.Shift : 0) | (shortcut.Alt ? ModifierKeys.Alt : 0);
+        }
+    }
+
+    public string? ResultId { get; }
+    public string? Section { get; }
+    public string Title { get; }
+    public string? Chip { get; }
+    public Func<ActionContext, Task> Execute { get; }
+    public bool Destructive { get; }
+    public bool IsExtra { get; }
+    public Key? Key { get; }
+    public ModifierKeys Mods { get; }
+
+    private static bool TryParseKey(string s, out Key key)
+    {
+        if (s.Equals("Return", StringComparison.OrdinalIgnoreCase)) s = "Enter";
+        if (s.Length == 1 && char.IsDigit(s[0])) s = "D" + s;
+        return Enum.TryParse(s, true, out key);
+    }
+
+    public static string? FormatShortcut(Shortcut? s)
+    {
+        if (s is null) return null;
+        var parts = new List<string>(4);
+        if (s.Ctrl) parts.Add("Ctrl");
+        if (s.Shift) parts.Add("Shift");
+        if (s.Alt) parts.Add("Alt");
+        parts.Add(s.Key.Equals("Enter", StringComparison.OrdinalIgnoreCase) ? "↵" : s.Key.ToUpperInvariant());
+        return string.Join(" ", parts);
+    }
+}
+
+public abstract class ResultRowVm : SelectableVm;
+
+public sealed class HeaderRowVm(string text) : ResultRowVm
+{
+    public string Text { get; } = text;
+}
+
+public class ItemRowVm(SearchResult result, IReadOnlyList<ActionVm> actions) : ResultRowVm
+{
+    public SearchResult Result { get; } = result;
+    public IReadOnlyList<ActionVm> Actions { get; } = actions;
+    public string Title => Result.Title;
+    public string? Subtitle => Result.Subtitle;
+    public IconRef Icon => Result.Icon;
+    public string Tag { get; } = TagFor(result);
+
+    private static string TagFor(SearchResult r)
+    {
+        string id = r.Id;
+        if (id.StartsWith("app:", StringComparison.Ordinal)) return "App";
+        if (id.StartsWith("file:", StringComparison.Ordinal)) return "Archivo";
+        if (id.StartsWith("cmd:", StringComparison.Ordinal)) return "Comando";
+        if (id.StartsWith("web:", StringComparison.Ordinal)) return "Web";
+        if (id.StartsWith("win:", StringComparison.Ordinal)) return "Ventana";
+        if (id.StartsWith("clip:", StringComparison.Ordinal)) return "Portapapeles";
+        if (id.StartsWith("snip:", StringComparison.Ordinal)) return "Snippet";
+        return r.Section switch
+        {
+            "Apps" => "App",
+            "Archivos" => "Archivo",
+            "Comandos" => "Comando",
+            "Web" => "Web",
+            "Ventanas" => "Ventana",
+            "Portapapeles" => "Portapapeles",
+            "Snippets" => "Snippet",
+            _ => r.Section,
+        };
+    }
+}
+
+/// <summary>Resultado de la calculadora: tarjeta destacada (Title = resultado, Subtitle = expresión).</summary>
+public sealed class CalcRowVm(SearchResult result, IReadOnlyList<ActionVm> actions) : ItemRowVm(result, actions);
+
+public static class RelativeTime
+{
+    public static string Format(DateTimeOffset at, DateTimeOffset now)
+    {
+        var d = now - at;
+        if (d < TimeSpan.FromMinutes(1)) return "ahora";
+        if (d < TimeSpan.FromHours(1)) return $"hace {(int)d.TotalMinutes} min";
+        if (d < TimeSpan.FromHours(24)) return $"hace {(int)d.TotalHours} h";
+        if (d < TimeSpan.FromHours(48)) return "ayer";
+        return $"hace {(int)d.TotalDays} d";
+    }
+}

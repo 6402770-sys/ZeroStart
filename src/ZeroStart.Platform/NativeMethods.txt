@@ -29,3 +29,5 @@ GetWindowThreadProcessId
 AttachThreadInput
 BringWindowToTop
 SetForegroundWindow
+GetUserNameEx
+EXTENDED_NAME_FORMAT

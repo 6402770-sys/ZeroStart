@@ -12,7 +12,9 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - [x] T2 hook + tecla Win (commit "T2"). Verificado en vivo: toque de Win, Win+R, Alt+Space. 18 tests de input.
 - [x] T4 motor de búsqueda, ranking, storage y settings (commit "T4"). 56 tests en verde; fuzzy de 2000 candidatos en 0,06 ms.
 - [x] T6 calculadora (commit "T6"), 251 tests.
-- En curso: T3 (UI del launcher, medium). Siguiente: revisar T3 (capturas en scratchpad/shots), registrar CalculatorProvider en DI (falta la implementación de IClipboardWriter en App), luego T5 (apps) y T7.
+- [x] T3 UI del launcher (commit "T3"). Capturas OK. Oculto: 54,5 MB de private bytes; abierto: 101 MB. Apertura en caliente: 2-3 ms. Usa fakes en src/ZeroStart.App/Dev/ hasta T5/T7.
+- En curso: T8 (indexador de archivos, careful). OJO: queda `stash@{0}` de un stash accidental de T3. Su contenido ya está en el árbol: se puede hacer `git stash drop` después de commitear T8.
+- Siguiente: T5 (apps reales + IconSource + IAppLauncher + umbral de score), registrar CalculatorProvider + IClipboardWriter en DI, T7.
 
 ## Notas para T2
 - `LauncherWindow.Toggle()` existe. Mostrar la ventana desde el hook requiere robar el foreground (restricciones de SetForegroundWindow): usar el truco de input sintético propio o `AllowSetForegroundWindow` + `SetForegroundWindow` desde el proceso que recibió el último input.
