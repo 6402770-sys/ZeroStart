@@ -34,6 +34,58 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Missing_OnboardingNotDone()
+    {
+        new SettingsStore(FilePath).Load().General.OnboardingDone.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Utf8Bom_IsAccepted_NotQuarantined()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ \"general\": { \"winKeyEnabled\": false, \"onboardingDone\": true } }",
+            new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        var s = new SettingsStore(FilePath).Load();
+        s.General.WinKeyEnabled.Should().BeFalse();
+        s.General.OnboardingDone.Should().BeTrue();
+        Directory.GetFiles(_dir, "settings.corrupt-*").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ExistingFileWithoutOnboardingProperty_CountsAsDone()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ \"general\": { \"winKeyEnabled\": false } }");
+        var s = new SettingsStore(FilePath).Load();
+        s.General.OnboardingDone.Should().BeTrue();
+        s.General.WinKeyEnabled.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ExistingFileWithoutGeneral_CountsAsDone()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ \"pinned\": [] }");
+        new SettingsStore(FilePath).Load().General.OnboardingDone.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ExistingFileWithOnboardingFalse_StaysFalse()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ \"general\": { \"onboardingDone\": false } }");
+        new SettingsStore(FilePath).Load().General.OnboardingDone.Should().BeFalse();
+    }
+
+    [Fact]
+    public void OnboardingDone_RoundtripsOnceSaved()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(store.Load() with { General = store.Current.General with { OnboardingDone = true } });
+        new SettingsStore(FilePath).Load().General.OnboardingDone.Should().BeTrue();
+    }
+
+    [Fact]
     public void Roundtrip_PreservesEverything_AndIsIndentedCamelCase()
     {
         var store = new SettingsStore(FilePath);

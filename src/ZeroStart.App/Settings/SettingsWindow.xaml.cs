@@ -27,6 +27,7 @@ public partial class SettingsWindow : FluentWindow
         _ctx = ctx;
         _initial = initial;
         InitializeComponent();
+        Icon = AppIcon.Load(32);
         Nav.SetPageProviderService(new PageProvider(ctx, DialogHost));
         nint hwnd = new WindowInteropHelper(this).EnsureHandle();
         WindowCentering.CenterOnCursorMonitor(hwnd, Width, Height);

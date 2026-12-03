@@ -8,10 +8,14 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>true</TieredPGO>
+    <ApplicationIcon>Assets/zerostart.ico</ApplicationIcon>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(PublishReadyToRun)' == 'true' Or '$(_IsPublishing)' == 'true'">
     <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- Un solo exe: las DLL nativas (WPF, SQLite) van dentro y se extraen una vez. Sin compresión: comprimir
+         obliga a descomprimir los ensamblados en memoria y sube la RAM. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
   </PropertyGroup>
 
@@ -20,6 +24,10 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.*" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <PackageReference Include="WPF-UI.Tray" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\zerostart.ico" />
   </ItemGroup>
 
   <ItemGroup>

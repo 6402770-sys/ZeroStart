@@ -34,6 +34,9 @@ public sealed record GeneralSettings
     public string AlternateHotkey { get; set; } = "Alt+Space";
     public bool LaunchAtStartup { get; set; } = true;
 
+    /// <summary>false en el primer arranque (sin settings.json): muestra el onboarding. Un archivo existente sin la propiedad cuenta como hecho (ver SettingsStore.Load).</summary>
+    public bool OnboardingDone { get; set; }
+
     /// <summary>"System", "Light" o "Dark".</summary>
     public string Theme { get; set; } = "System";
 }

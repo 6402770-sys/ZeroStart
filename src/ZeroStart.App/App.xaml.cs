@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using ZeroStart.App.Icons;
 using ZeroStart.App.Settings;
@@ -12,6 +13,7 @@ using ZeroStart.Core.Icons;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
 using ZeroStart.Core.Snippets;
+using ZeroStart.Core.Startup;
 using ZeroStart.Core.Storage;
 using ZeroStart.Core;
 using ZeroStart.Core.Input;
@@ -20,6 +22,8 @@ using ZeroStart.Core.Windows;
 using ZeroStart.Platform.Clipboard;
 using ZeroStart.Platform.Input;
 using ZeroStart.Platform.Power;
+using ZeroStart.Platform.Startup;
+using ZeroStart.App.Onboarding;
 using ZeroStart.Platform.Shell;
 using ZeroStart.Platform.WindowManagement;
 using ZeroStart.Platform.Windowing;
@@ -87,10 +91,19 @@ public partial class App : Application
 
         _cts = new CancellationTokenSource();
         // Una segunda instancia solo muestra la ventana.
-        _ = ShowPipe.RunServerAsync(() => Dispatcher.BeginInvoke(launcher.ShowFromPipe), _cts.Token);
+        _ = ShowPipe.RunServerAsync(() => { PerfLog.MarkShowRequest(); Dispatcher.BeginInvoke(launcher.ShowFromPipe); }, _cts.Token);
 
         StartInput(launcher);
         StartBackgroundServices(launcher);
+
+        // Iniciar con Windows: se sincroniza al arrancar y en cada cambio (recién después del onboarding).
+        var store = _services.GetRequiredService<SettingsStore>();
+        SyncStartup(store.Current.General);
+        store.Changed += s => SyncStartup(s.General);
+
+        if (!store.Current.General.OnboardingDone) ShowOnboarding(store, launcher);
+        else if (!e.Args.Contains(StartupEntry.BackgroundArg, StringComparer.OrdinalIgnoreCase))
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, launcher.ShowFromPipe);
 
         // Si el proceso muere, que el hook no quede instalado.
         DispatcherUnhandledException += (_, _) => StopInput();
@@ -218,6 +231,35 @@ public partial class App : Application
         _snippetExpander = new SnippetExpander(_keyboardHook, _services!.GetRequiredService<IPasteService>());
         _snippetExpander.Apply(settings.Current);
         settings.Changed += _snippetExpander.Apply;
+    }
+
+    /// <summary>Valor Run "ZeroStart" = "exe" --background según el setting. En Debug nunca toca el registro.</summary>
+    private static void SyncStartup(GeneralSettings g)
+    {
+        if (!g.OnboardingDone) return;
+        string exe = Environment.ProcessPath ?? "";
+        if (exe.Length == 0) return;
+#if DEBUG
+        System.Diagnostics.Debug.WriteLine($"[startup] Debug: no se toca el registro (LaunchAtStartup={g.LaunchAtStartup}, {StartupEntry.BuildCommand(exe)})");
+#else
+        try { RunKey.Sync(exe, g.LaunchAtStartup); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Startup sync: " + ex); }
+#endif
+    }
+
+    private OnboardingWindow? _onboarding;
+
+    private void ShowOnboarding(SettingsStore store, LauncherWindow launcher)
+    {
+        _onboarding = new OnboardingWindow(store);
+        _onboarding.Closed += (_, _) =>
+        {
+            _onboarding = null; // se destruye: no queda nada en memoria
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, launcher.ShowFromPipe);
+        };
+        _onboarding.Show();
+        _onboarding.Activate();
+        ForegroundWindow.ForceForeground(_onboarding.Handle);
     }
 
     private void ApplyAlternate(string text, Action toggle)

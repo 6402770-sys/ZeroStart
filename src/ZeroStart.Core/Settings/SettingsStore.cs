@@ -70,12 +70,35 @@ public sealed class SettingsStore
         try
         {
             byte[] bytes = File.ReadAllBytes(Path);
+            // BOM UTF-8 (lo agregan PowerShell 5.1 y algunos editores): el lector de bytes de System.Text.Json no lo acepta.
+            if (bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF])) bytes = bytes[3..];
             var s = JsonSerializer.Deserialize(bytes, SettingsJsonContext.Default.AppSettings);
-            if (s is not null) return s;
+            if (s is not null)
+            {
+                // Archivo de una versión anterior (sin la propiedad): ya usó la app, no mostrar el onboarding.
+                if (!s.General.OnboardingDone && !HasOnboardingProperty(bytes)) s.General.OnboardingDone = true;
+                return s;
+            }
         }
         catch (JsonException) { }
         QuarantineCorruptFile();
         return new AppSettings();
+    }
+
+    private static bool HasOnboardingProperty(byte[] bytes)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions
+            {
+                CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+            });
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("general", out var g)
+                && g.ValueKind == JsonValueKind.Object
+                && g.TryGetProperty("onboardingDone", out _);
+        }
+        catch (JsonException) { return false; }
     }
 
     private void QuarantineCorruptFile()

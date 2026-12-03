@@ -65,7 +65,7 @@ public partial class LauncherWindow : Window
     {
         if (IsVisible) Hide();
         // Un clic en el tray desactiva la ventana (se oculta) y después llama a Toggle: no reabrir.
-        else if (Environment.TickCount64 - _lastAutoHideTicks > 300) ShowLauncher();
+        else if (Environment.TickCount64 - _lastAutoHideTicks > 300) { PerfLog.MarkShowRequest(); ShowLauncher(); }
     }
 
     /// <summary>Solo muestra (no alterna): lo usa la segunda instancia vía pipe.</summary>
@@ -87,6 +87,7 @@ public partial class LauncherWindow : Window
         // Entrada: slide-up de 12 px + fade, 120 ms (sobre el elemento raíz, no la ventana).
         RootShift.BeginAnimation(TranslateTransform.YProperty, SlideIn);
         Root.BeginAnimation(OpacityProperty, FadeIn);
+        PerfLog.LogFirstRender("show");
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)

@@ -6,8 +6,10 @@ namespace ZeroStart.Core.Storage;
 /// Fábrica de conexiones SQLite de vida corta (una por operación, sin pooling: al cerrar se libera el archivo y
 /// la memoria). La primera apertura aplica las migraciones pendientes.
 /// </summary>
-public sealed class Database
+public sealed class Database : IDisposable
 {
+    private SqliteConnection? _anchor;
+
     private readonly string _connectionString;
     private readonly IReadOnlyList<Migration> _migrations;
     private readonly object _gate = new();
@@ -29,6 +31,30 @@ public sealed class Database
     }
 
     public string Path { get; }
+
+    /// <summary>
+    /// Mantiene una conexión ociosa abierta (sin trabajo): con WAL, abrir/cerrar la única conexión activa fuerza el
+    /// recovery del índice WAL y el checkpoint al cerrar, y dos providers que abren a la vez en cada tecla se pisan
+    /// (espera de ~150 ms por el backoff de SQLite). La app la llama una vez; los tests no.
+    /// </summary>
+    public void HoldOpen()
+    {
+        lock (_gate)
+        {
+            if (_anchor is not null) return;
+            if (!_migrated) Migrate();
+            _anchor = OpenRaw();
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _anchor?.Dispose();
+            _anchor = null;
+        }
+    }
 
     /// <summary>Abre una conexión nueva con los PRAGMAs aplicados. El llamador la dispone.</summary>
     public SqliteConnection Open()

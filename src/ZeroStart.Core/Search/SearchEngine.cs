@@ -10,6 +10,9 @@ public sealed class SearchEngine : ISearchEngine
     private readonly FrecencyStore _frecency;
     private readonly Action<string, Exception>? _log;
 
+    /// <summary>Opcional (mediciones): recibe (providerId, milisegundos) por cada provider. Null = sin costo.</summary>
+    public Action<string, double>? ProviderTiming { get; init; }
+
     /// <param name="log">Recibe (providerId, excepción) cuando un provider falla; el resto de la búsqueda sigue.</param>
     public SearchEngine(IEnumerable<ISearchProvider> providers, FrecencyStore frecency, Action<string, Exception>? log = null)
     {
@@ -71,6 +74,8 @@ public sealed class SearchEngine : ISearchEngine
 
     private async Task<IReadOnlyList<SearchResult>> RunProviderAsync(ISearchProvider p, Query q, CancellationToken ct)
     {
+        var timing = ProviderTiming;
+        long t0 = timing is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             return await p.QueryAsync(q, ct).ConfigureAwait(false);
@@ -83,6 +88,10 @@ public sealed class SearchEngine : ISearchEngine
         {
             try { _log?.Invoke(p.Id, ex); } catch { /* el logger nunca rompe la búsqueda */ }
             return [];
+        }
+        finally
+        {
+            if (timing is not null) timing(p.Id, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
         }
     }
 

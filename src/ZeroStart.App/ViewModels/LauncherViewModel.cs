@@ -179,6 +179,7 @@ public sealed partial class LauncherViewModel : ObservableObject
             await Task.Delay(DebounceMs, ct);
             var backend = await _backend.Ready;
             ct.ThrowIfCancellationRequested();
+            long t0 = PerfLog.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             var rows = await Task.Run(async () =>
             {
                 var res = await backend.Engine.SearchAsync(text, ct).ConfigureAwait(false);
@@ -186,11 +187,14 @@ public sealed partial class LauncherViewModel : ObservableObject
             }, ct);
             ct.ThrowIfCancellationRequested();
 
+            long t1 = PerfLog.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             ResultRows = rows;
             HasNoResults = rows.Count == 0;
             SelectedItem = null;
             foreach (var r in rows)
                 if (r is ItemRowVm item) { Select(item); break; }
+            if (PerfLog.Enabled)
+                PerfLog.Write($"search \"{text}\" rows={rows.Count} engine={System.Diagnostics.Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F1} ms ui-apply={System.Diagnostics.Stopwatch.GetElapsedTime(t1).TotalMilliseconds:F1} ms");
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)

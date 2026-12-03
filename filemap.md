@@ -115,3 +115,11 @@ src/ZeroStart.App/Settings/EntryDialogs.cs — ContentDialogs de alta/edición d
 src/ZeroStart.App/Settings/AppsViewModel.cs — VM de Apps y categorías (orden, ocultas, overrides, búsqueda)
 src/ZeroStart.App/Settings/ThemeService.cs — tema Sistema/Claro/Oscuro con ApplicationThemeManager (Sistema lee AppsUseLightTheme una vez)
 src/ZeroStart.App/Settings/Pages/*.xaml(.cs) — General, Apps, Archivos, Portapapeles, Snippets, Web, Ventanas, Atajos, Apariencia, Acerca de
+src/ZeroStart.Core/Startup/StartupEntry.cs — lógica pura del valor Run "ZeroStart" (comando con --background; Decide → None/Write/Delete)
+src/ZeroStart.Platform/Startup/RunKey.cs — aplica StartupEntry sobre HKCU\...\Run (Registry de la BCL)
+src/ZeroStart.App/Assets/zerostart.ico — ícono de la app (16–256 px): ApplicationIcon, tray y ventanas (Resource embebido)
+src/ZeroStart.App/AppIcon.cs — carga el frame del .ico más cercano a un tamaño (tray 32, onboarding 48)
+src/ZeroStart.App/Onboarding/OnboardingWindow.xaml(.cs) — primer arranque (520×440): tecla Win, iniciar con Windows; Empezar y X guardan OnboardingDone
+src/ZeroStart.App/PerfLog.cs — mediciones opt-in con ZS_PERF=1 (apertura hasta primer render, búsqueda) en %LOCALAPPDATA%\ZeroStart\perf.log
+tests/ZeroStart.Core.Tests/Startup/StartupEntryTests.cs — tests de la decisión add/update/remove de la clave Run
+README.md — qué es, instalación, uso, datos, privacidad, desinstalar y métricas medidas
