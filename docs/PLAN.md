@@ -47,7 +47,7 @@ embebido), anclados en settings. Refresco ante cambios (watch de las carpetas de
 paquetes MSIX). Ver RESEARCH §Apps.
 **Verifica:** lista ≥ las apps del Inicio de Windows; tests de `CategoryResolver`.
 
-### [ ] T6 · Calculadora · careful
+### [x] T6 · Calculadora · careful
 `Core/Calc/`: tokenizer y parser de descenso recursivo, precedencia y asociatividad, `^`, `%`, funciones,
 constantes, unidades (longitud, masa, temperatura, volumen, datos, tiempo, velocidad) con `to`/`in`, bases
 (`0x`, `0b`, `to hex`), y separador decimal por cultura (`,` en es-AR). `CalculatorProvider`.
@@ -106,3 +106,4 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T2, pendiente de verificar en vivo: Win+E, Win+D, Win+Shift+S, Win+Tab y RWin (cubiertos por tests unitarios, no probados en vivo).
 - T4: `SearchEngine` espera a todos los providers antes de devolver (no hay resultados progresivos). Alcanza porque los providers lentos solo hacen consultas con LIMIT. Si archivos o portapapeles superan 16 ms, se pasa a resultados por provider (T8/T9). El debounce de 30 ms y la cancelación los hace el ViewModel (T3).
 - T4: Frecencia guardada como suma acumulada con el último timestamp (O(1)). Settings con `{get;set;}` por la source-gen. El `FrecencyStore` carga en el constructor, así que se crea fuera del hilo UI.
+- T6: sin prefijo, `12/03` y `1/2` se toman como fechas y `2024-12-03` o `555-1234` como no-matemática, así que no dan resultado; con `=` se calcula todo. La coma siempre es separador decimal, salvo dentro de `min(`/`max(`. Atajos: Enter copia el resultado y Ctrl+Shift+C copia la expresión. Unidades de datos en base 1000 (kb, mb) y 1024 (kib, mib).

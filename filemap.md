@@ -39,3 +39,6 @@ src/ZeroStart.Core/Storage/Database.cs — conexiones SQLite (pragmas de bajo co
 src/ZeroStart.Core/Storage/Migrations.cs — lista versionada de migraciones: agregar al final, nunca editar las existentes
 src/ZeroStart.Core/Settings/ — AppSettings (árbol de defaults), SettingsStore (JSON atómico, Changed), JSON source-gen
 tests/ZeroStart.Core.Tests/{Search,Storage,Settings}/ — tests del motor, storage y settings (FakeProvider para tests)
+src/ZeroStart.Core/Calc/ — calculadora: Lexer, Parser (evaluación directa), Units, NumberFormatter (cultura), CalculatorEngine, CalculatorProvider
+src/ZeroStart.Core/Clipboard/IClipboardWriter.cs — escribir texto al portapapeles (la implementa App/Platform)
+tests/ZeroStart.Core.Tests/Calc/ — 251 casos de calculadora
