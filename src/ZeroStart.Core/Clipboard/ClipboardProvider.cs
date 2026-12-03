@@ -102,9 +102,9 @@ public sealed class ClipboardProvider : ISearchProvider
 
     internal static string GlyphFor(ClipboardKind k) => k switch
     {
-        ClipboardKind.Image => "EB9F",
-        ClipboardKind.Files => "E8B7",
-        _ => "E8C8",
+        ClipboardKind.Image => "",
+        ClipboardKind.Files => "",
+        _ => "",
     };
 
     internal static string TitleFor(ClipboardEntry e)

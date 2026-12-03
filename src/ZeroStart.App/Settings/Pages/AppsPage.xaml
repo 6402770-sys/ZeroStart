@@ -48,11 +48,31 @@
 
             <Style x:Key="AppItem" TargetType="ListBoxItem" BasedOn="{StaticResource PlainListItem}">
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <!-- Ancho = el de la lista: con la barra vertical visible, el panel mide las filas con su ancho natural y recorta el botón. -->
+                <Setter Property="Width" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollContentPresenter}}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="4">
+                                <ContentPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
         </ResourceDictionary>
     </Page.Resources>
 
-    <Grid MaxWidth="900" Margin="24,20,24,24">
+    <Border MaxWidth="900" Padding="24,20,24,24" MinHeight="420" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -112,7 +132,7 @@
                 <Border Grid.Row="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="4">
                     <Grid>
-                        <ListBox x:Name="AppList" Style="{StaticResource VirtualList}" ItemContainerStyle="{StaticResource AppItem}"
+                        <ListBox x:Name="AppList" Style="{StaticResource VirtualList}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource AppItem}"
                                  ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp, Mode=TwoWay}"
                                  PreviewMouseLeftButtonDown="AppList_PreviewMouseDown" PreviewMouseMove="AppList_PreviewMouseMove">
                             <ListBox.ItemTemplate>
@@ -143,4 +163,5 @@
             </Grid>
         </Grid>
     </Grid>
+    </Border>
 </Page>

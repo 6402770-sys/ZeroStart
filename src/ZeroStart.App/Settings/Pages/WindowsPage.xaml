@@ -11,7 +11,8 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Page.Resources>
-    <Grid MaxWidth="900" Margin="24,20,24,24">
+    <Border MaxWidth="900" Padding="24,20,24,24" MinHeight="420" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -38,4 +39,5 @@
             </ListBox>
         </Border>
     </Grid>
+    </Border>
 </Page>

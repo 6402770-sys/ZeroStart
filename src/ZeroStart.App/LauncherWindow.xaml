@@ -183,7 +183,7 @@
         <DataTemplate x:Key="TileTemplate" DataType="{x:Type vm:TileVm}">
             <Border Width="104" Height="72" Style="{StaticResource ItemSurface}" AllowDrop="True"
                     PreviewMouseLeftButtonDown="Tile_PreviewMouseDown" MouseMove="Tile_MouseMove"
-                    MouseLeftButtonUp="Tile_MouseUp" DragOver="Tile_DragOver" Drop="Tile_Drop">
+                    MouseLeftButtonUp="Tile_MouseUp" MouseRightButtonUp="Tile_RightUp" DragOver="Tile_DragOver" Drop="Tile_Drop">
                 <Grid>
                     <StackPanel VerticalAlignment="Center" Visibility="{Binding IsAddTile, Converter={StaticResource InvBool}}">
                         <ic:IconView Width="32" Height="32" Icon="{Binding Icon}" HorizontalAlignment="Center" />
@@ -214,7 +214,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="RecentTemplate" DataType="{x:Type vm:RecentVm}">
-            <Border Height="32" Style="{StaticResource ItemSurface}" MouseLeftButtonUp="Recent_MouseUp">
+            <Border Height="32" Style="{StaticResource ItemSurface}" MouseLeftButtonUp="Recent_MouseUp" MouseRightButtonUp="Recent_RightUp">
                 <Grid Margin="8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -252,7 +252,7 @@
 
         <DataTemplate DataType="{x:Type vm:ItemRowVm}">
             <Border Height="40" Margin="8,0" Style="{StaticResource RowSurface}"
-                    MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp">
+                    MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp" MouseRightButtonUp="Row_RightUp">
                 <Grid Margin="10,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -285,7 +285,7 @@
             <Border Height="64" Margin="8,4" CornerRadius="8" BorderThickness="1"
                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                     Background="{DynamicResource ControlFillColorDefaultBrush}"
-                    MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp">
+                    MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp" MouseRightButtonUp="Row_RightUp">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Style.Triggers>
@@ -511,11 +511,27 @@
             </Grid.ColumnDefinitions>
             <Border Grid.ColumnSpan="6" Height="1" VerticalAlignment="Top" Margin="-16,0,-12,0"
                     Background="{DynamicResource ControlStrokeColorDefaultBrush}" />
-            <Border Width="22" Height="22" CornerRadius="11" Background="{DynamicResource AccentFillColorDefaultBrush}"
-                    VerticalAlignment="Center">
-                <TextBlock Text="{Binding Initials}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
-                           VerticalAlignment="Center" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-            </Border>
+            <Grid Width="22" Height="22" VerticalAlignment="Center">
+                <Border CornerRadius="11" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Avatar}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding Initials}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                </Border>
+                <Ellipse>
+                    <Ellipse.Fill>
+                        <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                    </Ellipse.Fill>
+                </Ellipse>
+            </Grid>
             <TextBlock Grid.Column="1" Text="{Binding UserName}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
             <TextBlock Grid.Column="3" Text="{Binding HintsText}" Style="{StaticResource Muted}" VerticalAlignment="Center"
                        Margin="0,0,10,0" />

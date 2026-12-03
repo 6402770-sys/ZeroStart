@@ -100,7 +100,13 @@ public sealed class ActionVm : SelectableVm
         if (s.Ctrl) parts.Add("Ctrl");
         if (s.Shift) parts.Add("Shift");
         if (s.Alt) parts.Add("Alt");
-        parts.Add(s.Key.Equals("Enter", StringComparison.OrdinalIgnoreCase) ? "↵" : s.Key.ToUpperInvariant());
+        parts.Add(s.Key.ToUpperInvariant() switch
+        {
+            "ENTER" => "↵",
+            "BACKSPACE" or "BACK" => "⌫",
+            "DELETE" => "Supr",
+            var k => k,
+        });
         return string.Join(" ", parts);
     }
 }

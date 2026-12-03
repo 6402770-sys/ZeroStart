@@ -29,9 +29,29 @@ public partial class SettingsWindow : FluentWindow
         InitializeComponent();
         Icon = AppIcon.Load(32);
         Nav.SetPageProviderService(new PageProvider(ctx, DialogHost));
+        // El ScrollViewer externo de WPF-UI es el que scrollea las páginas (con la rueda): sin scroll horizontal, así el
+        // contenido se ajusta al ancho en vez de medirse con ancho infinito.
+        Nav.Loaded += (_, _) =>
+        {
+            if (Nav.Template.FindName("PART_NavigationViewContentPresenter", Nav) is DependencyObject p
+                && FirstScrollViewer(p) is { } sv)
+                sv.HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+        };
         nint hwnd = new WindowInteropHelper(this).EnsureHandle();
         WindowCentering.CenterOnCursorMonitor(hwnd, Width, Height);
         Loaded += (_, _) => NavigateTo(_initial);
+    }
+
+    private static System.Windows.Controls.ScrollViewer? FirstScrollViewer(DependencyObject d)
+    {
+        int n = System.Windows.Media.VisualTreeHelper.GetChildrenCount(d);
+        for (int i = 0; i < n; i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(d, i);
+            if (c is System.Windows.Controls.ScrollViewer sv) return sv;
+            if (FirstScrollViewer(c) is { } r) return r;
+        }
+        return null;
     }
 
     public IntPtr Handle => new WindowInteropHelper(this).Handle;

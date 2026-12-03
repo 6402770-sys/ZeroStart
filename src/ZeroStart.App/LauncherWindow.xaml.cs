@@ -337,6 +337,21 @@ public partial class LauncherWindow : Window
         e.Handled = true;
     }
 
+    private void Tile_RightUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<TileVm>(sender) is { App: not null } t) { _vm.ContextHome(t); e.Handled = true; }
+    }
+
+    private void Recent_RightUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<RecentVm>(sender) is { } r) { _vm.ContextHome(r); e.Handled = true; }
+    }
+
+    private void Row_RightUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<ItemRowVm>(sender) is { } r) { _vm.ContextRow(r); e.Handled = true; }
+    }
+
     private void Recent_MouseUp(object sender, MouseButtonEventArgs e)
     {
         if (Ctx<RecentVm>(sender) is { } r) _vm.ActivateRecent(r);

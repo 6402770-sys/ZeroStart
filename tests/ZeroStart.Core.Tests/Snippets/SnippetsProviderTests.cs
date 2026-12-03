@@ -106,7 +106,7 @@ public sealed class SnippetsProviderTests : IDisposable
         var r = (await p.QueryAsync(Prefixed(""), default)).Single();
         r.Title.Should().Be("Correo");
         r.Subtitle.Should().Be(";mail · hola@ejemplo.com");
-        r.Icon.Should().Be(IconRef.FromGlyph("E70B"));
+        r.Icon.Should().Be(IconRef.FromGlyph(""));
         r.Id.Should().Be("snippet:;mail");
         r.Actions.Select(a => a.Title).Should().Equal("Pegar", "Copiar");
         r.Actions[0].Shortcut!.Key.Should().Be("Enter");

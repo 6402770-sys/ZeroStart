@@ -11,7 +11,6 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Page.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
             <TextBlock Text="Portapapeles" Style="{StaticResource PageTitle}" />
 
@@ -21,11 +20,11 @@
             </s:SettingCard>
             <s:SettingCard Title="Máximo de entradas" Description="Se borran las más viejas que no estén fijadas.">
                 <ui:NumberBox x:Name="MaxEntries" Minimum="50" Maximum="5000" SmallChange="50" LargeChange="500"
-                              MaxDecimalPlaces="0" Width="140" SpinButtonPlacementMode="Inline" ValueChanged="MaxEntries_Changed" />
+                              MaxDecimalPlaces="0" Width="160" MinWidth="140" ClearButtonEnabled="False" SpinButtonPlacementMode="Inline" ValueChanged="MaxEntries_Changed" />
             </s:SettingCard>
             <s:SettingCard Title="Días a conservar" Description="Las entradas fijadas nunca se borran.">
                 <ui:NumberBox x:Name="MaxDays" Minimum="1" Maximum="365" SmallChange="1" LargeChange="10"
-                              MaxDecimalPlaces="0" Width="140" SpinButtonPlacementMode="Inline" ValueChanged="MaxDays_Changed" />
+                              MaxDecimalPlaces="0" Width="160" MinWidth="140" ClearButtonEnabled="False" SpinButtonPlacementMode="Inline" ValueChanged="MaxDays_Changed" />
             </s:SettingCard>
 
             <TextBlock Text="Apps excluidas" Style="{StaticResource GroupHeader}" />
@@ -37,5 +36,4 @@
                 <ui:Button Content="Borrar historial" Click="Clear_Click" />
             </s:SettingCard>
         </StackPanel>
-    </ScrollViewer>
 </Page>

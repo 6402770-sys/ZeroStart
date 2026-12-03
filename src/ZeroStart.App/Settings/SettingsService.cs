@@ -42,7 +42,7 @@ public sealed class SettingsService(SettingsStore store, IAppCatalog catalog, Fi
             if (appId is not null) _ctx!.RequestSelectApp(appId);
         }
         _window.Activate();
-        ForegroundWindow.ForceForeground(_window.Handle);
+        ForegroundWindow.BringToFront(_window.Handle);
     }
 
     private void OnClosed(object? sender, EventArgs e)

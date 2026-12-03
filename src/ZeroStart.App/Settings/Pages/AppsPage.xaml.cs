@@ -128,22 +128,39 @@ public partial class AppsPage : Page
         return null;
     }
 
+    private static readonly System.Windows.Media.FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
+    private static readonly System.Windows.Media.FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    private static MenuItem TextItem(string header) => new() { Header = header, FontFamily = TextFont, FontSize = 14 };
+
+    private static FrameworkElement GlyphIcon(string glyph) => new TextBlock
+    {
+        Text = glyph, FontFamily = IconFont, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+    };
+
     private void More_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not AppRowVm app) return;
-        var menu = new ContextMenu { PlacementTarget = fe, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var move = new MenuItem { Header = "Mover a" };
-        foreach (var name in _vm.CategoryNames)
+        // FontFamily explícita: el menú hereda la del botón "…" (fuente de íconos) y todo el texto sale como cuadraditos.
+        var menu = new ContextMenu
         {
-            var item = new MenuItem { Header = name, IsEnabled = !string.Equals(name, app.Category, StringComparison.OrdinalIgnoreCase) };
-            string target = name;
+            PlacementTarget = fe, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            FontFamily = TextFont, FontSize = 14,
+        };
+        var move = TextItem("Mover a");
+        foreach (var cat in _vm.Categories)
+        {
+            var item = TextItem(cat.Name);
+            item.Icon = GlyphIcon(cat.Glyph);
+            item.IsEnabled = !string.Equals(cat.Name, app.Category, StringComparison.OrdinalIgnoreCase);
+            string target = cat.Name;
             item.Click += (_, _) => _vm.MoveApp(app.Id, target);
             move.Items.Add(item);
         }
         menu.Items.Add(move);
         if (app.IsMoved)
         {
-            var reset = new MenuItem { Header = "Restablecer categoría" };
+            var reset = TextItem("Restablecer categoría");
             reset.Click += (_, _) => _vm.ResetApp(app.Id);
             menu.Items.Add(reset);
         }

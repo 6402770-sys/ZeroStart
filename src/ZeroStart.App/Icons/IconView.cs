@@ -48,7 +48,7 @@ public sealed class IconView : FrameworkElement
         }
         else if (icon.Kind == IconKind.Glyph)
         {
-            _glyph = icon.Value;
+            _glyph = GlyphText.Resolve(icon.Value);
         }
         else
         {

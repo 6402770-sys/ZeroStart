@@ -127,3 +127,5 @@ GetKeyState
 GetAsyncKeyState
 GetGUIThreadInfo
 GUITHREADINFO
+
+GetDpiForSystem

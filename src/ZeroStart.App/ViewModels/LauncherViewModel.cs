@@ -45,6 +45,7 @@ public sealed partial class LauncherViewModel : ObservableObject
         _launcher = launcher;
         UserName = UserInfo.GetDisplayName();
         Initials = ComputeInitials(UserName);
+        LoadAvatar();
         _settings.Changed += _ => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
         _catalog.Changed += () => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
     }
@@ -77,6 +78,33 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     public string UserName { get; }
     public string Initials { get; }
+
+    /// <summary>Foto de la cuenta de Windows (null: quedan las iniciales). Se lee una sola vez, en el pool.</summary>
+    [ObservableProperty] private System.Windows.Media.ImageSource? _avatar;
+
+    private const double AvatarDip = 22;
+
+    private void LoadAvatar()
+    {
+        var ui = _ui;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var path = UserInfo.GetAccountPicturePath(AvatarDip);
+                if (path is null) return;
+                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = new Uri(path);
+                bmp.DecodePixelWidth = 64;
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+                bmp.Freeze();
+                ui?.Post(_ => Avatar = bmp, null);
+            }
+            catch { /* quedan las iniciales */ }
+        });
+    }
     public bool IsSearchZone => ActiveZone == HomeZone.Search;
     public bool IsCategoryView => OpenCategory is not null;
     public bool IsPanelOpen => PanelMode != PanelMode.None;
@@ -668,9 +696,38 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     // --- Panel de acciones (Ctrl+K) y menú de energía ----------------------------------------------------------
 
+    /// <summary>Clic derecho: selecciona el elemento y abre el panel de acciones como Ctrl+K.</summary>
+    public void ContextRow(ItemRowVm row)
+    {
+        if (IsPanelOpen) ClosePanel();
+        Select(row);
+        OpenPanel();
+    }
+
+    public void ContextHome(SelectableVm item)
+    {
+        if (IsPanelOpen) ClosePanel();
+        foreach (var z in new[] { HomeZone.Pinned, HomeZone.Recents, HomeZone.CategoryGrid })
+        {
+            var items = Items(z);
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!ReferenceEquals(items[i], item)) continue;
+                SetZone(z, i);
+                OpenPanel();
+                return;
+            }
+        }
+    }
+
     public void TogglePanel()
     {
         if (IsPanelOpen) { ClosePanel(); return; }
+        OpenPanel();
+    }
+
+    private void OpenPanel()
+    {
         var actions = CurrentActions();
         if (actions.Count == 0) return;
         _panelAll = actions;

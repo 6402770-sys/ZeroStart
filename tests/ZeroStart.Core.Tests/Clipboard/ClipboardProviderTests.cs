@@ -88,7 +88,7 @@ public sealed class ClipboardProviderTests : ClipboardTestBase
 
         r.Section.Should().Be("Portapapeles");
         r.Subtitle.Should().Be("chrome · hace 5 min");
-        r.Icon.Should().Be(IconRef.FromGlyph("E8C8"));
+        r.Icon.Should().Be(IconRef.FromGlyph(""));
         r.Preview!.Text.Should().Be("hola");
         r.Preview.Meta.Should().Equal("Copiado de chrome", "hace 5 min", "4 caracteres");
         r.Actions.Select(a => a.Title).Should().Equal("Pegar", "Copiar", "Fijar", "Eliminar");
@@ -102,7 +102,7 @@ public sealed class ClipboardProviderTests : ClipboardTestBase
 
         Provider().ToResult(Store.Search("", 1)[0] with { Pinned = true }, 1, Now).Actions[2].Title.Should().Be("Desfijar");
         AddImage("im", 30, 40);
-        Provider().ToResult(Store.Search("", 1)[0], 1, Now).Icon.Should().Be(IconRef.FromGlyph("EB9F"));
+        Provider().ToResult(Store.Search("", 1)[0], 1, Now).Icon.Should().Be(IconRef.FromGlyph(""));
     }
 
     [Fact]

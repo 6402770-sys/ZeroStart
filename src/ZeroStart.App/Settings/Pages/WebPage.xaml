@@ -11,7 +11,6 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Page.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
             <TextBlock Text="Web y quicklinks" Style="{StaticResource PageTitle}" />
 
@@ -50,5 +49,4 @@
                 </StackPanel>
             </Border>
         </StackPanel>
-    </ScrollViewer>
 </Page>

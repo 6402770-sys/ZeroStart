@@ -47,7 +47,7 @@ src/ZeroStart.Core/Apps/IAppLauncher.cs — IAppLauncher: lanza una app del cat�
 src/ZeroStart.Core/Apps/Categories.cs — categorías por defecto con su glifo Fluent y GlyphFor
 src/ZeroStart.Core/Icons/IIconSource.cs — IIconSource: ruta de PNG por IconRef y tamaño (T5 lo implementa en Platform)
 src/ZeroStart.Core/Commands/IPowerCommands.cs — Lock/Sleep/SignOut/Restart/Shutdown para el menú de energía (T7)
-src/ZeroStart.Platform/Identity/UserInfo.cs — nombre para mostrar del usuario (GetUserNameEx NameDisplay, fallback UserName)
+src/ZeroStart.Platform/Identity/UserInfo.cs — nombre para mostrar (GetUserNameEx) y ruta de la foto de cuenta (HKLM AccountPicture, valores Image32..96 del SID)
 src/ZeroStart.App/Backend.cs — BackendLoader: crea FrecencyStore + SearchEngine en un hilo del pool al arrancar
 src/ZeroStart.App/Converters.cs — conversores de visibilidad (inverso de bool, no vacío)
 src/ZeroStart.App/Icons/IconImageCache.cs — caché LRU (300) de BitmapImage congelados con DecodePixelWidth
@@ -123,3 +123,5 @@ src/ZeroStart.App/Onboarding/OnboardingWindow.xaml(.cs) — primer arranque (520
 src/ZeroStart.App/PerfLog.cs — mediciones opt-in con ZS_PERF=1 (apertura hasta primer render, búsqueda) en %LOCALAPPDATA%\ZeroStart\perf.log
 tests/ZeroStart.Core.Tests/Startup/StartupEntryTests.cs — tests de la decisión add/update/remove de la clave Run
 README.md — qué es, instalación, uso, datos, privacidad, desinstalar y métricas medidas
+src/ZeroStart.Core/Search/GlyphText.cs — Resolve: "E70B" (4 dígitos hex) → carácter; lo usa IconView para tolerar glifos como hex
+tests/ZeroStart.Core.Tests/Search/GlyphTextTests.cs — tests de GlyphText

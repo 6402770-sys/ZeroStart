@@ -87,7 +87,7 @@ public sealed class SnippetsProvider : ISearchProvider
         IdPrefix + s.Keyword,
         s.Name,
         SubtitleFor(s),
-        IconRef.FromGlyph("E70B"),
+        IconRef.FromGlyph(""),
         SectionName,
         score,
         [

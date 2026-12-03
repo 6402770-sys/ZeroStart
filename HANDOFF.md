@@ -11,6 +11,10 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 ## Hecho (commits)
 MVP completo, T1 a T13 (scaffold, hook de Win, UI, motor, apps, calculadora, comandos/web, archivos, portapapeles, ventanas, snippets, configuración, arranque/onboarding/ícono/README) más el arreglo del fuzzy. 591 tests en verde, Release sin warnings, exe único publicado. Métricas medidas en README y PLAN (todas dentro del presupuesto).
 
+## Arreglos tras prueba manual (sin commit)
+- Íconos hex→carácter (providers + GlyphText en IconView), menú "…" con fuente de texto, chips de Atajos legibles, NumberBox sin botón de borrar, scroll de páginas de configuración (se quitaron los ScrollViewer internos: el externo de WPF-UI scrollea con la rueda; Apps y Ventanas se ajustan a su alto), clic derecho abre el panel de acciones, foto de cuenta en el footer, configuración al frente (ForegroundWindow.BringToFront).
+- Ctrl+M: no se reprodujo la falla; ver reporte del worker.
+
 ## Próximo paso
 - Probar a mano, con teclado y mouse reales, lo que no se pudo verificar sin input (ver abajo). Después: lo que pida el usuario.
 

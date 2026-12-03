@@ -23,7 +23,7 @@
                             <DataTemplate>
                                 <Border BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="1"
                                         CornerRadius="4" Padding="6,2" Margin="0,0,4,0">
-                                    <TextBlock Text="{Binding}" FontSize="12" />
+                                    <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -33,7 +33,6 @@
             </DataTemplate>
         </ResourceDictionary>
     </Page.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
             <TextBlock Text="Atajos" Style="{StaticResource PageTitle}" />
 
@@ -49,5 +48,4 @@
                 <ItemsControl x:Name="Prefixes" ItemTemplate="{StaticResource ShortcutRow}" />
             </Border>
         </StackPanel>
-    </ScrollViewer>
 </Page>
