@@ -148,6 +148,21 @@ public sealed class ClipboardStore
         DeleteFile(png);
     }
 
+    /// <summary>Borra todas las entradas NO fijadas (y sus PNG). Devuelve cuántas se borraron.</summary>
+    public int ClearUnpinned()
+    {
+        var png = new List<string>();
+        int deleted;
+        using (var conn = _db.Open())
+        {
+            using var tx = conn.BeginTransaction();
+            deleted = DeleteWhere(conn, tx, "pinned = 0", png);
+            tx.Commit();
+        }
+        foreach (var p in png) DeleteFile(p);
+        return deleted;
+    }
+
     /// <summary>
     /// Borra las NO fijadas con más de MaxDays (por último uso) y las que exceden MaxEntries (las más viejas), junto
     /// con su PNG. Las fijadas nunca se borran. Devuelve cuántas se borraron.

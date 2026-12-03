@@ -58,6 +58,9 @@ public partial class LauncherWindow : Window
         vm.PropertyChanged += OnVmPropertyChanged;
     }
 
+    /// <summary>Cambio de tema en caliente: modo oscuro/claro de DWM (Mica y esquinas se mantienen).</summary>
+    public void SetDarkMode(bool dark) => WindowEffects.SetDarkMode(_hwnd, dark);
+
     public void Toggle()
     {
         if (IsVisible) Hide();

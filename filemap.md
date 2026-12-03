@@ -99,3 +99,19 @@ src/ZeroStart.Platform/Input/KeyEvent.cs — KeyEvent (struct crudo del hook) e 
 src/ZeroStart.Platform/Input/SnippetExpander.cs — autoexpansión: cola SPSC desde el hook → hilo propio (ToUnicodeEx, modificadores, apps excluidas, contraseñas) → backspaces marcados + pegado en primer plano
 src/ZeroStart.Platform/Clipboard/ClipboardText.cs — lectura puntual del texto del portapapeles (placeholder {clipboard})
 tests/ZeroStart.Core.Tests/Snippets/ — tests de plantilla, matcher, CRUD y provider
+src/ZeroStart.Core/Settings/ISettingsLauncher.cs — SettingsPage + ISettingsLauncher.Open(page, appId): abre la configuración (lo implementa App)
+src/ZeroStart.Core/Apps/CategoryOrdering.cs — orden efectivo de categorías, mover, ocultar y overrides de apps (puro; lo usan el launcher y la configuración)
+src/ZeroStart.Core/Web/QuicklinkCrud.cs — validación (keyword única sin espacios, URL http/https con {query}) y Add/Update/Remove de quicklinks
+src/ZeroStart.Core/Input/IHotkeySuspender.cs — Suspend/Resume de atajos globales (para el grabador de atajos)
+tests/ZeroStart.Core.Tests/{Apps/CategoryOrderingTests,Web/QuicklinkCrudTests}.cs — tests de T12
+src/ZeroStart.App/Settings/SettingsService.cs — ISettingsLauncher: ventana única creada a demanda; al cerrar suelta todo + GC compactante + trim
+src/ZeroStart.App/Settings/SettingsWindow.xaml(.cs) — FluentWindow 960×680 con NavigationView (páginas creadas a demanda por PageProvider) y ContentDialogHost
+src/ZeroStart.App/Settings/SettingsContext.cs — servicios que usan las páginas (store, catálogo, indexador, portapapeles, suspensor de atajos)
+src/ZeroStart.App/Settings/SettingsStyles.xaml — estilos compartidos de las páginas (títulos, texto secundario, error, botón de ícono, lista virtualizada)
+src/ZeroStart.App/Settings/SettingCard.cs — CardControl con Title/Description (header 14/12 px)
+src/ZeroStart.App/Settings/HotkeyBox.cs — grabador de atajos (chips, modo grabación, suspende atajos globales mientras graba)
+src/ZeroStart.App/Settings/StringListEditor.xaml(.cs) — lista editable de textos (exclusiones, apps excluidas, carpetas con OpenFolderDialog)
+src/ZeroStart.App/Settings/EntryDialogs.cs — ContentDialogs de alta/edición de snippets y quicklinks y de confirmación
+src/ZeroStart.App/Settings/AppsViewModel.cs — VM de Apps y categorías (orden, ocultas, overrides, búsqueda)
+src/ZeroStart.App/Settings/ThemeService.cs — tema Sistema/Claro/Oscuro con ApplicationThemeManager (Sistema lee AppsUseLightTheme una vez)
+src/ZeroStart.App/Settings/Pages/*.xaml(.cs) — General, Apps, Archivos, Portapapeles, Snippets, Web, Ventanas, Atajos, Apariencia, Acerca de

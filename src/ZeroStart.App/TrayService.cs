@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Wpf.Ui.Tray.Controls;
+using ZeroStart.Core.Settings;
 
 namespace ZeroStart.App;
 
@@ -10,12 +11,13 @@ public sealed class TrayService : IDisposable
 {
     private readonly NotifyIcon _icon;
 
-    public TrayService(LauncherWindow launcher)
+    public TrayService(LauncherWindow launcher, ISettingsLauncher settingsLauncher)
     {
         var menu = new ContextMenu();
         var show = new MenuItem { Header = "Mostrar" };
         show.Click += (_, _) => launcher.Toggle();
-        var settings = new MenuItem { Header = "Configuración" }; // sin acción por ahora
+        var settings = new MenuItem { Header = "Configuración" };
+        settings.Click += (_, _) => settingsLauncher.Open();
         var exit = new MenuItem { Header = "Salir" };
         exit.Click += (_, _) => Application.Current.Shutdown();
         menu.Items.Add(show);

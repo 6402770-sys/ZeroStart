@@ -20,13 +20,13 @@ public sealed partial class LauncherViewModel : ObservableObject
     private const int MaxPinned = 12;
     private const int MaxRecents = 6;
     private const int DebounceMs = 30;
-    private static readonly string[] DefaultCategoryNames = ZeroStart.Core.Apps.Categories.Default.Select(c => c.Name).ToArray();
 
     private readonly BackendLoader _backend;
     private readonly IAppCatalog _catalog;
     private readonly SettingsStore _settings;
     private readonly IPowerCommands _power;
     private readonly IAppLauncher _launcher;
+    private readonly ISettingsLauncher _settingsLauncher;
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
     private CancellationTokenSource? _searchCts;
     private bool _shown;
@@ -35,8 +35,9 @@ public sealed partial class LauncherViewModel : ObservableObject
     private IReadOnlyList<ActionVm> _panelAll = [];
 
     public LauncherViewModel(BackendLoader backend, IAppCatalog catalog, SettingsStore settings,
-        IPowerCommands power, IAppLauncher launcher)
+        IPowerCommands power, IAppLauncher launcher, ISettingsLauncher settingsLauncher)
     {
+        _settingsLauncher = settingsLauncher;
         _backend = backend;
         _catalog = catalog;
         _settings = settings;
@@ -87,9 +88,12 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     /// <summary>Hay que ocultar la ventana (acción ejecutada).</summary>
     public event Action? HideRequested;
-    public event Action? SettingsRequested;
-
-    public void RequestSettings() => SettingsRequested?.Invoke();
+    /// <summary>Botón de configuración: oculta el launcher y abre la ventana de configuración.</summary>
+    public void RequestSettings()
+    {
+        HideRequested?.Invoke();
+        _settingsLauncher.Open();
+    }
 
     partial void OnActiveZoneChanged(HomeZone value) => OnPropertyChanged(nameof(IsSearchZone));
 
@@ -287,11 +291,7 @@ public sealed partial class LauncherViewModel : ObservableObject
             counts[c] = counts.GetValueOrDefault(c) + 1;
         }
         var hidden = new HashSet<string>(Settings.HiddenCategories, StringComparer.OrdinalIgnoreCase);
-        var ordered = new List<string>();
-        foreach (var n in Settings.CategoryOrder) if (!ordered.Contains(n, StringComparer.OrdinalIgnoreCase)) ordered.Add(n);
-        foreach (var c in DefaultCategoryNames) if (!ordered.Contains(c, StringComparer.OrdinalIgnoreCase)) ordered.Add(c);
-        foreach (var n in counts.Keys.OrderBy(k => k, StringComparer.CurrentCultureIgnoreCase))
-            if (!ordered.Contains(n, StringComparer.OrdinalIgnoreCase)) ordered.Add(n);
+        var ordered = CategoryOrdering.Effective(Settings.CategoryOrder, counts.Keys);
         var cats = new List<CategoryVm>();
         foreach (var n in ordered)
             if (!hidden.Contains(n) && counts.TryGetValue(n, out int cnt) && cnt > 0) cats.Add(new CategoryVm(n, cnt));
@@ -486,7 +486,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     // --- Activación y acciones ---------------------------------------------------------------------------------
 
     private SearchResult MakeAppResult(AppEntry app) => new(app.Id, app.Name, app.Category, app.Icon, "Apps", 1.0,
-        AppsProvider.BuildActions(app, _launcher));
+        AppsProvider.BuildActions(app, _launcher, _settingsLauncher));
 
     /// <summary>Enter (secondary=false) o Ctrl+Enter (secondary=true).</summary>
     public void ActivateSelected(bool secondary)

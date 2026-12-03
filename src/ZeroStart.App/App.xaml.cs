@@ -1,6 +1,7 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using ZeroStart.App.Icons;
+using ZeroStart.App.Settings;
 using ZeroStart.App.ViewModels;
 using ZeroStart.Core.Apps;
 using ZeroStart.Core.Calc;
@@ -35,6 +36,8 @@ public partial class App : Application
     private GlobalHotkeyService? _hotkeys;
     private ClipboardListener? _clipboardListener;
     private SnippetExpander? _snippetExpander;
+    private string _theme = "System";
+    private string _alternateHotkey = "";
 
     private const int AlternateHotkeyId = 1;
 
@@ -66,13 +69,19 @@ public partial class App : Application
         sc.AddSingleton<LauncherWindow>();
         sc.AddSingleton<TrayService>();
         sc.AddSingleton<TrimService>();
+        sc.AddSingleton<SettingsService>();
+        sc.AddSingleton<ISettingsLauncher>(sp => sp.GetRequiredService<SettingsService>());
         _services = sc.BuildServiceProvider();
 
         _services.GetRequiredService<SettingsStore>().Load();
         _services.GetRequiredService<BackendLoader>(); // arranca la carga de frecencia en un hilo del pool
         IconImageCache.Instance = _services.GetRequiredService<IconImageCache>();
 
+        var general = _services.GetRequiredService<SettingsStore>().Current.General;
+        _theme = general.Theme;
+        if (!ThemeService.IsDark(_theme)) ThemeService.Apply(_theme); // el XAML ya arranca en oscuro
         var launcher = _services.GetRequiredService<LauncherWindow>();
+        if (!ThemeService.IsDark(_theme)) launcher.SetDarkMode(false);
         _services.GetRequiredService<TrayService>();
         _services.GetRequiredService<TrimService>();
 
@@ -80,7 +89,7 @@ public partial class App : Application
         // Una segunda instancia solo muestra la ventana.
         _ = ShowPipe.RunServerAsync(() => Dispatcher.BeginInvoke(launcher.ShowFromPipe), _cts.Token);
 
-        StartInput(launcher, new KeyboardOptions());
+        StartInput(launcher);
         StartBackgroundServices(launcher);
 
         // Si el proceso muere, que el hook no quede instalado.
@@ -115,7 +124,8 @@ public partial class App : Application
             sp.GetRequiredService<SettingsStore>().Current.Files));
 
         sc.AddSingleton<ISearchProvider>(sp => new AppsProvider(sp.GetRequiredService<IAppCatalog>(),
-            sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<SettingsStore>()));
+            sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<SettingsStore>(),
+            sp.GetRequiredService<ISettingsLauncher>()));
         sc.AddSingleton<ISearchProvider>(sp => new CalculatorProvider(sp.GetRequiredService<IClipboardWriter>()));
         sc.AddSingleton<ISearchProvider>(sp => new FilesProvider(sp.GetRequiredService<Database>(),
             sp.GetRequiredService<IClipboardWriter>()));
@@ -142,6 +152,7 @@ public partial class App : Application
         catalog.Start();
 
         var indexer = sp.GetRequiredService<FileIndexer>();
+        sp.GetRequiredService<SettingsStore>().Changed += s => indexer.ApplySettings(s.Files); // compara firma: barato si no cambió
         launcher.IsVisibleChanged += (_, e) =>
         {
             if ((bool)e.NewValue) { indexer.Gate.Pause(); catalog.RefreshIfStale(); }
@@ -164,30 +175,55 @@ public partial class App : Application
         }, TaskScheduler.Default);
     }
 
-    private void StartInput(LauncherWindow launcher, KeyboardOptions options)
+    private void StartInput(LauncherWindow launcher)
     {
+        var settings = _services!.GetRequiredService<SettingsStore>();
+        var general = settings.Current.General;
         // Los callbacks corren en el hilo del hook: solo encolan al Dispatcher y salen.
         Action toggle = () => Dispatcher.BeginInvoke(launcher.Toggle);
 
         _hookThread = new HookThread();
         _hookThread.Start();
 
-        _keyboardHook = new KeyboardHook(_hookThread, new WinTapStateMachine { Enabled = options.WinKeyEnabled }, toggle);
+        _keyboardHook = new KeyboardHook(_hookThread, new WinTapStateMachine { Enabled = general.WinKeyEnabled }, toggle);
         _keyboardHook.Start();
 
         _hotkeys = new GlobalHotkeyService(_hookThread);
-        _hotkeys.Register(AlternateHotkeyId, options.Alternate, toggle);
+        _services!.GetRequiredService<SettingsService>().Hotkeys = _hotkeys;
+        _alternateHotkey = general.AlternateHotkey;
+        ApplyAlternate(general.AlternateHotkey, toggle);
 
         // Atajos de ventanas: se registran al arrancar y en cada cambio de settings.
-        var settings = _services!.GetRequiredService<SettingsStore>();
         var winHotkeys = new WindowHotkeys(_hotkeys, _services!.GetRequiredService<IWindowService>());
         winHotkeys.Apply(settings.Current.Windows);
         settings.Changed += s => winHotkeys.Apply(s.Windows);
+
+        // General: tecla Win y atajo alternativo en caliente; tema (la ventana de configuración los edita).
+        settings.Changed += s =>
+        {
+            _keyboardHook!.WinKeyEnabled = s.General.WinKeyEnabled;
+            if (s.General.AlternateHotkey != _alternateHotkey)
+            {
+                _alternateHotkey = s.General.AlternateHotkey;
+                ApplyAlternate(_alternateHotkey, toggle);
+            }
+            if (s.General.Theme != _theme)
+            {
+                _theme = s.General.Theme;
+                Dispatcher.BeginInvoke(() => launcher.SetDarkMode(ThemeService.Apply(_theme)));
+            }
+        };
 
         // Autoexpansión de snippets: el expander activa/desactiva el sink del hook según los settings.
         _snippetExpander = new SnippetExpander(_keyboardHook, _services!.GetRequiredService<IPasteService>());
         _snippetExpander.Apply(settings.Current);
         settings.Changed += _snippetExpander.Apply;
+    }
+
+    private void ApplyAlternate(string text, Action toggle)
+    {
+        if (Hotkey.TryParse(text, out var hk)) _hotkeys!.Register(AlternateHotkeyId, hk, toggle);
+        else _hotkeys!.Unregister(AlternateHotkeyId); // vacío o inválido = sin atajo alternativo
     }
 
     private void StopInput()

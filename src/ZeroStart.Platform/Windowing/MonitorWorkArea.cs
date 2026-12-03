@@ -42,3 +42,17 @@ public static class WindowPlacement
             SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
     }
 }
+
+public static class WindowCentering
+{
+    /// <summary>Centra la ventana (tamaño en DIPs) en el work area del monitor bajo el cursor.</summary>
+    public static void CenterOnCursorMonitor(nint hwnd, double widthDip, double heightDip)
+    {
+        var (wa, dpi) = MonitorWorkArea.FromCursor();
+        double scale = dpi / 96.0;
+        int w = Math.Min((int)Math.Round(widthDip * scale), wa.Width);
+        int h = Math.Min((int)Math.Round(heightDip * scale), wa.Height);
+        PInvoke.SetWindowPos(new HWND(hwnd), HWND.Null, wa.Left + (wa.Width - w) / 2, wa.Top + (wa.Height - h) / 2, w, h,
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+    }
+}

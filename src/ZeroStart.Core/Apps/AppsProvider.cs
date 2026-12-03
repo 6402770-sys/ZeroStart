@@ -22,9 +22,12 @@ public sealed class AppsProvider : ISearchProvider
     private readonly IAppCatalog _catalog;
     private readonly IAppLauncher _launcher;
     private readonly SettingsStore? _settings;
+    private readonly ISettingsLauncher? _settingsLauncher;
 
-    public AppsProvider(IAppCatalog catalog, IAppLauncher launcher, SettingsStore? settings = null)
+    public AppsProvider(IAppCatalog catalog, IAppLauncher launcher, SettingsStore? settings = null,
+        ISettingsLauncher? settingsLauncher = null)
     {
+        _settingsLauncher = settingsLauncher;
         _catalog = catalog;
         _launcher = launcher;
         _settings = settings;
@@ -65,7 +68,7 @@ public sealed class AppsProvider : ISearchProvider
             var (app, score) = hits[i];
             string category = overrides is not null && overrides.TryGetValue(app.Id, out var c) && !string.IsNullOrWhiteSpace(c)
                 ? c : app.Category;
-            list.Add(new SearchResult(app.Id, app.Name, category, app.Icon, SectionName, score, BuildActions(app, _launcher)));
+            list.Add(new SearchResult(app.Id, app.Name, category, app.Icon, SectionName, score, BuildActions(app, _launcher, _settingsLauncher)));
         }
         return new(list);
     }
@@ -73,9 +76,10 @@ public sealed class AppsProvider : ISearchProvider
     /// <summary>
     /// Acciones de una app: Abrir (Enter), Ejecutar como administrador (Ctrl+Shift+Enter) y Abrir ubicación (Ctrl+O)
     /// solo Win32 con exe conocido, Desinstalar (abre Configuración). Las usa también la vista Inicio.
-    /// TODO(settings UI): "Mover a categoría…" (Ctrl+M) cuando exista un sub-panel de selección.
+    /// Con <paramref name="settingsLauncher"/> suma "Mover a categoría…" (Ctrl+M): abre la configuración con la app seleccionada.
     /// </summary>
-    public static IReadOnlyList<ResultAction> BuildActions(AppEntry app, IAppLauncher launcher)
+    public static IReadOnlyList<ResultAction> BuildActions(AppEntry app, IAppLauncher launcher,
+        ISettingsLauncher? settingsLauncher = null)
     {
         var actions = new List<ResultAction>(4)
         {
@@ -88,6 +92,9 @@ public sealed class AppsProvider : ISearchProvider
             actions.Add(new("Abrir ubicación del archivo", new Shortcut(true, false, false, "O"),
                 _ => launcher.OpenLocationAsync(app)));
         }
+        if (settingsLauncher is not null)
+            actions.Add(new("Mover a categoría…", new Shortcut(true, false, false, "M"),
+                _ => { settingsLauncher.Open(SettingsPage.Apps, app.Id); return Task.CompletedTask; }));
         // Destructive: en MSIX queda segunda (Ctrl+Enter), así pide confirmación en vez de ejecutarse directo.
         actions.Add(new("Desinstalar", null, _ => launcher.UninstallAsync(app), Destructive: true));
         return actions;

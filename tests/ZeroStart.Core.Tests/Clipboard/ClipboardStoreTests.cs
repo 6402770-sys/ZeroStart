@@ -119,4 +119,19 @@ public sealed class ClipboardStoreTests : ClipboardTestBase
         Store.Search("", 10).Should().NotContain(e => e.Id == img.Id);
         File.Exists(Store.ImagePathFor("delme")).Should().BeFalse();
     }
+
+    [Fact]
+    public void ClearUnpinned_DeletesOnlyUnpinnedAndTheirPng()
+    {
+        var img = AddImage("zzimg");
+        AddText("a");
+        var pinned = AddText("fijada");
+        Store.SetPinned(pinned.Id, true);
+
+        Store.ClearUnpinned().Should().Be(2);
+
+        Store.Search("", 10).Should().ContainSingle().Which.Id.Should().Be(pinned.Id);
+        File.Exists(Store.ImagePathFor("zzimg")).Should().BeFalse();
+        Store.ClearUnpinned().Should().Be(0);
+    }
 }
