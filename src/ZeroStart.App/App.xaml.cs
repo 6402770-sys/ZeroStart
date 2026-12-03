@@ -14,9 +14,11 @@ using ZeroStart.Core.Storage;
 using ZeroStart.Core;
 using ZeroStart.Core.Input;
 using ZeroStart.Core.Web;
+using ZeroStart.Platform.Clipboard;
 using ZeroStart.Platform.Input;
 using ZeroStart.Platform.Power;
 using ZeroStart.Platform.Shell;
+using ZeroStart.Platform.Windowing;
 
 namespace ZeroStart.App;
 
@@ -28,6 +30,7 @@ public partial class App : Application
     private HookThread? _hookThread;
     private KeyboardHook? _keyboardHook;
     private GlobalHotkeyService? _hotkeys;
+    private ClipboardListener? _clipboardListener;
 
     private const int AlternateHotkeyId = 1;
 
@@ -89,6 +92,13 @@ public partial class App : Application
     private static void AddServices(IServiceCollection sc)
     {
         sc.AddSingleton<IClipboardWriter, WpfClipboardWriter>();
+        sc.AddSingleton<PreviousWindowTracker>();
+        sc.AddSingleton<IPasteService>(sp => new PasteService(sp.GetRequiredService<PreviousWindowTracker>()));
+        sc.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new ClipboardStore(sp.GetRequiredService<Database>(), () => settings.Current.Clipboard);
+        });
 #if DEBUG
         if (Environment.GetEnvironmentVariable("ZS_NOPOWER") == "1") sc.AddSingleton<IPowerCommands, NoPowerCommands>();
         else
@@ -105,6 +115,8 @@ public partial class App : Application
         sc.AddSingleton<ISearchProvider>(sp => new CalculatorProvider(sp.GetRequiredService<IClipboardWriter>()));
         sc.AddSingleton<ISearchProvider>(sp => new FilesProvider(sp.GetRequiredService<Database>(),
             sp.GetRequiredService<IClipboardWriter>()));
+        sc.AddSingleton<ISearchProvider>(sp => new ClipboardProvider(sp.GetRequiredService<ClipboardStore>(),
+            sp.GetRequiredService<IPasteService>()));
         sc.AddSingleton<ISearchProvider>(sp => new SystemCommandsProvider(sp.GetRequiredService<IPowerCommands>()));
         sc.AddSingleton<ISearchProvider>(sp => new QuicklinksProvider(sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<IClipboardWriter>()));
@@ -125,6 +137,16 @@ public partial class App : Application
             if ((bool)e.NewValue) { indexer.Gate.Pause(); catalog.RefreshIfStale(); }
             else indexer.Gate.Resume();
         };
+        // Portapapeles: el listener vive en el hilo UI (ventana message-only); la retención corre una vez, en el pool.
+        var clipStore = sp.GetRequiredService<ClipboardStore>();
+        _clipboardListener = new ClipboardListener(clipStore, () => sp.GetRequiredService<SettingsStore>().Current.Clipboard);
+        _clipboardListener.Start();
+        _ = Task.Run(() =>
+        {
+            try { clipStore.ApplyRetention(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Clipboard retention: " + ex); }
+        });
+
         var cts = _cts!;
         _ = Task.Delay(TimeSpan.FromSeconds(10), cts.Token).ContinueWith(t =>
         {
@@ -173,6 +195,7 @@ public partial class App : Application
     {
         _cts?.Cancel();
         StopInput();
+        _clipboardListener?.Dispose();
         FlushFrecency();
         _services?.Dispose();
         _mutex?.Dispose();

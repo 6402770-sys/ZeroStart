@@ -453,14 +453,15 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="58*" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="42*" />
+                    <ColumnDefinition x:Name="DetailColumn" Width="42*" />
                 </Grid.ColumnDefinitions>
                 <ListBox x:Name="ResultList" Style="{StaticResource VirtualList}" ItemsSource="{Binding ResultRows}" Padding="0,6,0,6" />
                 <TextBlock Text="Sin resultados" Style="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"
                            VerticalAlignment="Center" Visibility="{Binding HasNoResults, Converter={StaticResource BoolVis}}" />
                 <Border Grid.Column="1" Width="1" Background="{DynamicResource ControlStrokeColorDefaultBrush}"
                         Visibility="{Binding SelectedItem, Converter={StaticResource NotEmpty}}" />
-                <StackPanel Grid.Column="2" Margin="20,20,20,0" DataContext="{Binding SelectedItem}"
+                <Grid x:Name="DetailHost" Grid.Column="2">
+                <StackPanel Margin="20,20,20,0" DataContext="{Binding SelectedItem}"
                             Visibility="{Binding Converter={StaticResource NotEmpty}}">
                     <ic:IconView Width="44" Height="44" Icon="{Binding Icon}" HorizontalAlignment="Left" />
                     <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0" />
@@ -469,6 +470,32 @@
                     <TextBlock Text="Acciones" Style="{StaticResource SectionTitle}" Margin="0,22,0,6" />
                     <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource DetailActionTemplate}" Focusable="False" />
                 </StackPanel>
+                </Grid>
+                <!-- Vista previa (portapapeles): 280 px, padding 12; reemplaza al detalle cuando el resultado la trae -->
+                <Border x:Name="PreviewPanel" Grid.Column="2" Padding="12" Visibility="Collapsed">
+                    <DockPanel LastChildFill="True">
+                        <ItemsControl x:Name="PreviewMeta" DockPanel.Dock="Bottom" Margin="0,10,0,0" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid>
+                            <Image x:Name="PreviewImage" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                   Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock x:Name="PreviewText" FontSize="12" FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap"
+                                       VerticalAlignment="Top" Visibility="Collapsed" />
+                            <ItemsControl x:Name="PreviewFiles" VerticalAlignment="Top" Visibility="Collapsed" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,0,2" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </DockPanel>
+                </Border>
             </Grid>
         </Grid>
 

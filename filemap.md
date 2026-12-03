@@ -68,3 +68,15 @@ src/ZeroStart.Platform/Shell/StaWorker.cs — hilo STA con cola (se apaga a los 
 src/ZeroStart.Platform/Shell/ShellStrings.cs — lectura de strings de IShellItem/IShellItem2 liberando la memoria COM
 src/ZeroStart.App/WpfClipboardWriter.cs — IClipboardWriter en el hilo UI con 5 reintentos (CLIPBRD_E_CANT_OPEN)
 src/ZeroStart.App/DebugPower.cs — solo Debug: ZS_NOPOWER=1 reemplaza los comandos de energía por no-ops (pruebas en vivo)
+src/ZeroStart.Core/Clipboard/ClipboardEntry.cs — ClipboardEntry (Text/Image/Files), ClipboardKind y NewClipboardEntry
+src/ZeroStart.Core/Clipboard/ClipboardStore.cs — historial en SQLite (tabla clipboard): dedupe por hash, búsqueda, fijar, borrar, retención (cantidad/días + PNG)
+src/ZeroStart.Core/Clipboard/ClipboardProvider.cs — provider "clipboard" (prefijo "cb "): 50/3 resultados, acciones Pegar/Copiar/Fijar/Eliminar y vista previa
+src/ZeroStart.Core/Clipboard/IPasteService.cs — IPasteService: pegar texto/imagen/archivos en la ventana previa (restoreOriginal para snippets) y copiar
+src/ZeroStart.Core/Search/ResultPreview.cs — ResultPreview (Text, ImagePath, Files, Meta): vista previa opcional de un SearchResult
+src/ZeroStart.Core/RelativeTime.cs — tiempo relativo en español ("hace 5 min", "ayer")
+src/ZeroStart.Platform/Clipboard/ClipboardListener.cs — ventana message-only + AddClipboardFormatListener; filtra apps excluidas/formatos de opt-out/marcador interno; guarda en el pool
+src/ZeroStart.Platform/Clipboard/ClipboardNative.cs — lectura/escritura cruda del portapapeles (CsWin32): texto, HDROP, DIB↔BGRA, DIBV5+PNG, marcador "ZeroStart.Internal"
+src/ZeroStart.Platform/Clipboard/PasteService.cs — IPasteService: escribe, devuelve el foco a la ventana previa, SendInput Ctrl+V y restaura el portapapeles opcionalmente
+src/ZeroStart.Platform/Clipboard/PngReader.cs — lector mínimo de los PNG de PngWriter (RGBA, filtro 0) para volver a escribir imágenes al portapapeles
+src/ZeroStart.Platform/Windowing/PreviousWindowTracker.cs — HWND en primer plano antes de mostrar el launcher (lo usan PasteService y T10)
+tests/ZeroStart.Core.Tests/Clipboard/ — tests de ClipboardStore (dedupe, retención, búsqueda) y ClipboardProvider

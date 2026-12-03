@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using ZeroStart.App.ViewModels;
+using ZeroStart.Core.Search;
 using ZeroStart.Platform.Windowing;
 
 namespace ZeroStart.App;
@@ -20,6 +21,8 @@ public partial class LauncherWindow : Window
     private static readonly DoubleAnimation FadeIn = Frozen(new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
 
     private readonly LauncherViewModel _vm;
+    private readonly PreviousWindowTracker _previous;
+    private int _previewVersion;
     private nint _hwnd;
     private long _lastAutoHideTicks;
     private Point _dragOrigin;
@@ -35,9 +38,10 @@ public partial class LauncherWindow : Window
         return a;
     }
 
-    public LauncherWindow(LauncherViewModel vm)
+    public LauncherWindow(LauncherViewModel vm, PreviousWindowTracker previous)
     {
         _vm = vm;
+        _previous = previous;
         DataContext = vm;
         InitializeComponent();
         // El HWND se crea una sola vez, sin mostrar la ventana.
@@ -47,7 +51,7 @@ public partial class LauncherWindow : Window
         WindowEffects.ApplyDarkMicaRounded(_hwnd);
 
         Deactivated += (_, _) => { _lastAutoHideTicks = Environment.TickCount64; Hide(); };
-        IsVisibleChanged += (_, e) => { if (e.NewValue is false) vm.OnHidden(); };
+        IsVisibleChanged += (_, e) => { if (e.NewValue is false) { vm.OnHidden(); ClearPreview(); } };
         PreviewKeyDown += OnPreviewKeyDown;
         vm.HideRequested += Hide;
         vm.FocusSearchRequested += () => SearchBox.Focus();
@@ -70,6 +74,7 @@ public partial class LauncherWindow : Window
 
     private void ShowLauncher()
     {
+        _previous.Capture(_hwnd); // la ventana que tenía el foco, para pegar de vuelta ahí
         _vm.OnShown();
         WindowPlacement.PlaceBottomCenterOnCursorMonitor(_hwnd, Width, Height, BottomMarginDip);
         Show();
@@ -85,6 +90,9 @@ public partial class LauncherWindow : Window
     {
         switch (e.PropertyName)
         {
+            case nameof(LauncherViewModel.SelectedPreview):
+                ApplyPreview(_vm.SelectedPreview);
+                break;
             case nameof(LauncherViewModel.SelectedItem) when _vm.SelectedItem is { } item:
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, () => ResultList.ScrollIntoView(item));
                 break;
@@ -100,6 +108,106 @@ public partial class LauncherWindow : Window
                 break;
         }
     }
+
+    // --- Vista previa -------------------------------------------------------------------------------------------
+
+    private const double PreviewWidthDip = 280;
+    private const double PreviewPaddingDip = 12;
+    private const int PreviewMaxChars = 2000;
+
+    private static readonly GridLength DetailDefaultWidth = new(42, GridUnitType.Star);
+
+    private void ClearPreview()
+    {
+        _previewVersion++;
+        PreviewImage.Source = null;
+        PreviewImage.Clip = null;
+    }
+
+    /// <summary>
+    /// Con vista previa: panel fijo de 280 px que reemplaza al detalle; sin ella, vuelve el detalle normal.
+    /// La imagen se decodifica fuera del hilo UI, al ancho real × DPI, sin caché (solo la seleccionada).
+    /// </summary>
+    private void ApplyPreview(ResultPreview? p)
+    {
+        int version = ++_previewVersion;
+        if (p is null)
+        {
+            PreviewPanel.Visibility = Visibility.Collapsed;
+            DetailHost.Visibility = Visibility.Visible;
+            DetailColumn.Width = DetailDefaultWidth;
+            PreviewImage.Source = null;
+            PreviewImage.Clip = null;
+            return;
+        }
+
+        DetailColumn.Width = new GridLength(PreviewWidthDip);
+        DetailHost.Visibility = Visibility.Collapsed;
+        PreviewPanel.Visibility = Visibility.Visible;
+        PreviewMeta.ItemsSource = p.Meta;
+
+        PreviewText.Visibility = p.Text is null ? Visibility.Collapsed : Visibility.Visible;
+        PreviewText.Text = p.Text is null ? "" : p.Text.Length > PreviewMaxChars ? p.Text[..PreviewMaxChars] + "…" : p.Text;
+        PreviewFiles.Visibility = p.Files is null ? Visibility.Collapsed : Visibility.Visible;
+        PreviewFiles.ItemsSource = p.Files;
+
+        PreviewImage.Source = null;
+        PreviewImage.Clip = null;
+        if (p.ImagePath is not { } path)
+        {
+            PreviewImage.Visibility = Visibility.Collapsed;
+            return;
+        }
+        PreviewImage.Visibility = Visibility.Visible;
+
+        double availW = PreviewWidthDip - 2 * PreviewPaddingDip;
+        double availH = Math.Max(120, ContentHost.ActualHeight - 2 * PreviewPaddingDip - 70);
+        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        _ = Task.Run(() => DecodePreview(path, availW, availH, dpi)).ContinueWith(t =>
+        {
+            if (version != _previewVersion || t.IsFaulted || t.Result is not { } r) return;
+            PreviewImage.Width = r.Width;
+            PreviewImage.Height = r.Height;
+            PreviewImage.Clip = new RectangleGeometry(new Rect(0, 0, r.Width, r.Height), 4, 4);
+            PreviewImage.Source = r.Image;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private sealed record DecodedPreview(System.Windows.Media.Imaging.BitmapImage Image, double Width, double Height);
+
+    private static DecodedPreview? DecodePreview(string path, double availW, double availH, double dpi)
+    {
+        try
+        {
+            int pw, ph;
+            var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri(path),
+                System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation | System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile,
+                System.Windows.Media.Imaging.BitmapCacheOption.None);
+            pw = decoder.Frames[0].PixelWidth;
+            ph = decoder.Frames[0].PixelHeight;
+            if (pw <= 0 || ph <= 0) return null;
+
+            // Tamaño en DIPs que ocupa con Stretch=Uniform dentro del panel.
+            double scale = Math.Min(availW / pw, availH / ph);
+            double w = Math.Max(1, pw * scale), h = Math.Max(1, ph * scale);
+            int decodeW = (int)Math.Min(pw, Math.Ceiling(w * dpi));
+
+            var bmp = new System.Windows.Media.Imaging.BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri(path);
+            bmp.DecodePixelWidth = decodeW;
+            bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bmp.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile;
+            bmp.EndInit();
+            bmp.Freeze();
+            return new DecodedPreview(bmp, w, h);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
 
     // --- Teclado ------------------------------------------------------------------------------------------------
 

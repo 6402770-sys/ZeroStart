@@ -50,5 +50,24 @@ public static class Migrations
                 value TEXT NOT NULL
             );
             """),
+
+        // F8: historial del portapapeles. text = texto, o las rutas separadas por \n en listas de archivos
+        // (también es el destino de la búsqueda). hash UNIQUE = dedupe. Fechas en ms Unix UTC.
+        new(3, """
+            CREATE TABLE clipboard (
+                id          INTEGER PRIMARY KEY,
+                kind        INTEGER NOT NULL,
+                text        TEXT,
+                image_path  TEXT,
+                width       INTEGER NOT NULL DEFAULT 0,
+                height      INTEGER NOT NULL DEFAULT 0,
+                hash        TEXT NOT NULL UNIQUE,
+                source_app  TEXT,
+                created     INTEGER NOT NULL,
+                last_used   INTEGER NOT NULL,
+                pinned      INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX idx_clipboard_order ON clipboard(pinned DESC, last_used DESC);
+            """),
     ];
 }

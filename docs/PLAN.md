@@ -66,7 +66,7 @@ re-escaneo diario. `FilesProvider` (prefijo `/`, y sin prefijo solo si la query 
 acciones. Ver RESEARCH §Archivos.
 **Verifica:** tests con un árbol temporal (alta, baja, rename) y búsqueda < 50 ms sobre 200k filas.
 
-### [ ] T9 · Historial del portapapeles · medium
+### [x] T9 · Historial del portapapeles · medium
 `Platform/Clipboard/ClipboardListener` (AddClipboardFormatListener), captura de texto, imagen (PNG en disco) y
 lista de archivos, dedupe por hash, apps excluidas (por proceso dueño), retención. `PasteService` (restaurar foco a
 la ventana previa y SendInput Ctrl+V, restaurando el portapapeles original opcionalmente). `ClipboardProvider` con
@@ -114,3 +114,4 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T5: COM sin marshaling (structs de CsWin32). Sin PackageCatalog (pesa): el catálogo se refresca al mostrar si pasaron más de 10 min, más un watcher de los .lnk del Start Menu. PNG con un writer propio. Se borraron los fakes de Dev/; `ZS_NOPOWER=1` en Debug evita ejecutar comandos de energía reales. Acciones destructivas: confirmación con segundo Enter o clic (3 s). Medido: 79 apps, enumeración en 97 ms, 60 MB de private bytes oculto.
 - T7: comandos (con alias es/en), web como fallback y quicklinks por keyword; solo se aceptan URLs http(s).
 - Fuzzy (post T8): DP con dos estados (inicial suelta vs. chunk contiguo o caracter sin bonus). Saltar a un chunk nuevo desde un chunk contiguo o un caracter sin bonus resta 2,0; desde una inicial no resta nada. La query contigua desde un inicio de palabra puntúa 0,885 + 0,01·ratio (debajo de los prefijos). AppsProvider descarta lo que quede a más de 0,2 del mejor si el mejor es ≥ 0,85. "code": VS Code ≥ 0,88, "Copias de seguridad…" y "Configuración del sistema" < 0,7.
+- T9: la vista previa (280 px) reemplaza al panel de detalle cuando el resultado trae `Preview`. Retención: MaxEntries cuenta solo las no fijadas y MaxDays se mide desde el último uso. Al capturar, se prioriza archivos, después texto (hasta 2M caracteres) y después imagen (hasta 40 MP). Las escrituras propias llevan el formato "ZeroStart.Internal" y el listener las ignora. `PreviousWindowTracker` captura la ventana con foco antes de `Show()` (T10 la reutiliza). No se verificó en vivo: el Ctrl+V en una ventana real, restoreOriginal, las apps excluidas ni el panel visual.

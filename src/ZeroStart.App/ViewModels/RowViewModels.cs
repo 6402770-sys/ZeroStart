@@ -88,6 +88,7 @@ public sealed class ActionVm : SelectableVm
     private static bool TryParseKey(string s, out Key key)
     {
         if (s.Equals("Return", StringComparison.OrdinalIgnoreCase)) s = "Enter";
+        if (s.Equals("Backspace", StringComparison.OrdinalIgnoreCase)) s = "Back";
         if (s.Length == 1 && char.IsDigit(s[0])) s = "D" + s;
         return Enum.TryParse(s, true, out key);
     }

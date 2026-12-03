@@ -8,7 +8,11 @@ public sealed record SearchResult(
     IconRef Icon,
     string Section,
     double Score,
-    IReadOnlyList<ResultAction> Actions);
+    IReadOnlyList<ResultAction> Actions)
+{
+    /// <summary>Vista previa opcional; null = sin panel de vista previa.</summary>
+    public ResultPreview? Preview { get; init; }
+}
 
 /// <summary>Sección ordenada de resultados (nombre visible + items).</summary>
 public sealed record SearchSection(string Name, IReadOnlyList<SearchResult> Items);

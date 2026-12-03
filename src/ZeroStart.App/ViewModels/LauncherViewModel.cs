@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ZeroStart.Core.Apps;
+using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Commands;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
@@ -53,7 +54,12 @@ public sealed partial class LauncherViewModel : ObservableObject
     [ObservableProperty] private bool _isResultsMode;
     [ObservableProperty] private IReadOnlyList<ResultRowVm> _resultRows = [];
     [ObservableProperty] private bool _hasNoResults;
-    [ObservableProperty] private ItemRowVm? _selectedItem;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedPreview))]
+    private ItemRowVm? _selectedItem;
+
+    /// <summary>Vista previa del item seleccionado (null = el panel de detalle normal).</summary>
+    public ResultPreview? SelectedPreview => SelectedItem?.Result.Preview;
 
     [ObservableProperty] private IReadOnlyList<TileVm> _pinned = [];
     [ObservableProperty] private IReadOnlyList<RecentVm> _recents = [];
@@ -584,7 +590,7 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     private void RunConfirmed(ActionVm a)
     {
-        if (a.ResultId is { } id && a.Section != SearchSections.Calculator)
+        if (a.ResultId is { } id && a.Section != SearchSections.Calculator && a.Section != ClipboardProvider.SectionName)
         {
             if (_backend.Ready.IsCompletedSuccessfully) _backend.Ready.Result.Frecency.Record(id);
             else _ = _backend.Ready.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result.Frecency.Record(id); });
