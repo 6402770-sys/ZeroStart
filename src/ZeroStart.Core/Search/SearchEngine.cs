@@ -56,7 +56,7 @@ public sealed class SearchEngine : ISearchEngine
             foreach (var r in lists[i])
                 scored.Add(r with { Score = r.Score * p.Weight + FrecencyWeight * _frecency.Boost(r.Id) });
             // OrderBy es estable: a igual score se respeta el orden del provider.
-            foreach (var r in scored.OrderByDescending(r => r.Score).Take(Math.Max(0, p.MaxResults)))
+            foreach (var r in scored.OrderByDescending(r => r.Score).Take(Math.Max(0, p.MaxResultsFor(q))))
                 all.Add((r, p.IsFallback));
         }
         return Merge(all);

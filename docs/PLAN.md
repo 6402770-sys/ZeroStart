@@ -59,7 +59,7 @@ más comunes, `SystemCommandsProvider` con confirmación en las destructivas, `W
 motores configurables) y `QuicklinksProvider` (keyword + `{query}` url-encoded).
 **Verifica:** tests de expansión de quicklinks; manual: lock y vaciar papelera.
 
-### [ ] T8 · Indexador de archivos · careful
+### [x] T8 · Indexador de archivos · careful
 `Core/Files/FileIndexer`: escaneo inicial en background con baja prioridad, exclusiones (AppData, node_modules,
 .git, bin/obj, ocultos/sistema), tabla `files` + `files_fts` (trigram), `FileSystemWatcher` con coalescing y
 re-escaneo diario. `FilesProvider` (prefijo `/`, y sin prefijo solo si la query tiene ≥ 3 caracteres) y
@@ -109,3 +109,5 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T6: sin prefijo, `12/03` y `1/2` se toman como fechas y `2024-12-03` o `555-1234` como no-matemática, así que no dan resultado; con `=` se calcula todo. La coma siempre es separador decimal, salvo dentro de `min(`/`max(`. Atajos: Enter copia el resultado y Ctrl+Shift+C copia la expresión. Unidades de datos en base 1000 (kb, mb) y 1024 (kib, mib).
 - T3: `RenderMode.SoftwareOnly` reduce unos 30 MB de RAM (oculto: 54,5 MB de private bytes; abierto: 101 MB). La contra es que Mica no se ve: el fondo queda gris oscuro plano. Lo acepto por la prioridad de RAM; si el usuario quiere Mica, se saca esa línea en `App.OnStartup`. El foco real queda siempre en el SearchBox y las zonas se manejan desde el ViewModel. El panel de acciones y el menú de energía son overlays dentro de la ventana, no Popups. Se agregó la interfaz `IAppLauncher`.
 - T3: queda pendiente un umbral mínimo de score por provider ("vs" matchea "Explorador de archivos"). Se aplica en T5.
+- T8: se indexan las reparse points de OneDrive; solo se saltean symlinks y junctions reales (si no, se perdía todo OneDrive). FTS5 usa `trigram remove_diacritics 1` ("camion" encuentra "Camión"). La prioridad de I/O no se baja (no hay API en .NET puro), solo la de CPU. Agregué `ISearchProvider.MaxResultsFor(Query)` (método default) para que `/` devuelva 30 resultados.
+- T8, medido: el perfil real (48k entradas) se indexa en 2,7 s y ocupa 22 MB de DB; cada consulta tarda 1-3 ms.

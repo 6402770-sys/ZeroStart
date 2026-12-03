@@ -13,7 +13,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - [x] T4 motor de búsqueda, ranking, storage y settings (commit "T4"). 56 tests en verde; fuzzy de 2000 candidatos en 0,06 ms.
 - [x] T6 calculadora (commit "T6"), 251 tests.
 - [x] T3 UI del launcher (commit "T3"). Capturas OK. Oculto: 54,5 MB de private bytes; abierto: 101 MB. Apertura en caliente: 2-3 ms. Usa fakes en src/ZeroStart.App/Dev/ hasta T5/T7.
-- En curso: T8 (indexador de archivos, careful). OJO: queda `stash@{0}` de un stash accidental de T3. Su contenido ya está en el árbol: se puede hacer `git stash drop` después de commitear T8.
+- [x] T8 indexador de archivos (commit "T8"). Falta conectarlo en DI (FileIndexer.Start + pausa con el launcher visible) y la implementación de IClipboardWriter: se hace en la tarea de integración junto con T5.
 - Siguiente: T5 (apps reales + IconSource + IAppLauncher + umbral de score), registrar CalculatorProvider + IClipboardWriter en DI, T7.
 
 ## Notas para T2

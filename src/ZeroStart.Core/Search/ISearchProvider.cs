@@ -19,6 +19,9 @@ public interface ISearchProvider
     /// <summary>Máximo de resultados que el motor conserva de este provider.</summary>
     int MaxResults { get; }
 
+    /// <summary>Máximo para esta consulta (p. ej. más resultados cuando se usa el prefijo del provider).</summary>
+    int MaxResultsFor(Query q) => MaxResults;
+
     /// <summary>Web search: se muestra si no hay nada mejor (sus secciones van siempre al final).</summary>
     bool IsFallback { get; }
 
