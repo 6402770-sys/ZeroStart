@@ -12,7 +12,7 @@ src/ZeroStart.Core/AppPaths.cs — rutas de datos en %LOCALAPPDATA%\ZeroStart (E
 src/ZeroStart.Core/Search/ — contrato de búsqueda (solo interfaces y records): ISearchProvider, ISearchEngine, Query, SearchResult, ResultAction, Shortcut, IconRef, ActionContext
 src/ZeroStart.Platform/ — Win32 vía CsWin32 (NativeMethods.txt / NativeMethods.json)
 src/ZeroStart.Platform/Memory/WorkingSet.cs — recorte del working set del proceso
-src/ZeroStart.Platform/Windowing/WindowEffects.cs — Mica oscuro y esquinas redondeadas por DWM
+src/ZeroStart.Platform/Windowing/WindowEffects.cs — ApplyBackdrop (Acrílico/Mica/Sólido por DWM), esquinas redondeadas y modo oscuro/claro
 src/ZeroStart.Platform/Windowing/MonitorWorkArea.cs — work area/DPI del monitor bajo el cursor y colocación de la ventana
 src/ZeroStart.App/ — WPF (WinExe): composición, ventana, tray
 src/ZeroStart.App/App.xaml(.cs) — arranque: instancia única (mutex), DI, servidor de pipe
@@ -131,3 +131,18 @@ src/ZeroStart.Core/Shortcuts/ShortcutText.cs — texto canónico de atajos ("Ctr
 src/ZeroStart.Core/Shortcuts/ShortcutValidator.cs — validación pura de prefijos (sin ambigüedad con texto normal, sin choques) y atajos (modificador, duplicados, Ctrl+1…9 reservado)
 src/ZeroStart.Core/Shortcuts/ShortcutMap.cs — valores efectivos (override o default), se reconstruye con SettingsStore.Changed y dispara Changed solo si algo cambió; ChipFor(texto)
 tests/ZeroStart.Core.Tests/Shortcuts/ShortcutTests.cs — validador, mapa, settings viejo, motor con prefijo cambiado y provider con atajo cambiado
+src/ZeroStart.Core/Appearance/BackdropKind.cs — BackdropKind (Acrylic/Mica/Solid) + Backdrop (Parse, Effective, RestartRequired, TintAlpha)
+src/ZeroStart.Core/Appearance/CategoryPalette.cs — paleta de categorías (color, tinte 16 %/12 %, texto) y superficies oscura/clara
+src/ZeroStart.Core/Appearance/ColorMath.cs — Rgb, mezcla, aclarar/oscurecer y contraste WCAG (puro)
+src/ZeroStart.Core/Home/Greeting.cs — saludo por hora, primer nombre y fecha es-AR del Inicio
+src/ZeroStart.Core/Home/RecentFiles.cs — RecentFilesReader: .lnk de Recent de Windows con caché por LastWriteTime (siempre fuera del hilo UI)
+src/ZeroStart.Core/Home/RecentsMixer.cs — mezcla apps (frecencia) y archivos recientes por fecha, sin repetidos
+src/ZeroStart.Core/Home/Suggestions.cs — sugeridos para anclar (frecencia o apps comunes) y nombres del navegador predeterminado
+src/ZeroStart.Platform/Shell/DefaultBrowser.cs — ProgId del navegador predeterminado (HKCU, se lee una vez)
+src/ZeroStart.App/AppRestart.cs — reinicio de la app (--background --restarted); el proceso nuevo espera el mutex hasta 5 s
+src/ZeroStart.App/Visuals/AppearanceService.cs — estado de fondo/tema/animaciones (Changed, RestartRequired), reutilizable por F3b
+src/ZeroStart.App/Visuals/CategoryBrushes.cs — pinceles congelados de la paleta por categoría y tema
+src/ZeroStart.App/Visuals/Motion.cs — única puerta de animaciones (apertura, escalonado, hover, drill-in, panel); sin storyboards
+src/ZeroStart.App/Visuals/SelectableSurface.cs — fondo/hover/selección/indicador de un item pintado en OnRender
+tests/ZeroStart.Core.Tests/Appearance/ — tests de paleta, contraste, Backdrop y carga de settings viejos
+tests/ZeroStart.Core.Tests/Home/ — tests de saludo, mezcla de recientes, sugeridos y lector de archivos recientes

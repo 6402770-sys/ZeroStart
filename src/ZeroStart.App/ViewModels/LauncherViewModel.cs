@@ -1,13 +1,17 @@
 using System.Windows.Input;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ZeroStart.App.Visuals;
 using ZeroStart.Core.Apps;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Commands;
+using ZeroStart.Core.Home;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
 using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Snippets;
 using ZeroStart.Platform.Identity;
+using ZeroStart.Platform.Shell;
 
 namespace ZeroStart.App.ViewModels;
 
@@ -19,7 +23,8 @@ public sealed partial class LauncherViewModel : ObservableObject
 {
     private const int GridColumns = 6;
     private const int MaxPinned = 12;
-    private const int MaxRecents = 6;
+    private const int MaxRecents = 5;
+    private const int CategoryColumns = 2;
     private const int DebounceMs = 30;
 
     private readonly BackendLoader _backend;
@@ -36,12 +41,24 @@ public sealed partial class LauncherViewModel : ObservableObject
     private List<TileVm> _categoryTiles = [];
     private IReadOnlyList<ActionVm> _panelAll = [];
 
+    private readonly AppearanceService _appearance;
+    private readonly RecentFilesReader _recentFiles = new();
+
     public LauncherViewModel(BackendLoader backend, IAppCatalog catalog, SettingsStore settings,
-        IPowerCommands power, IAppLauncher launcher, ISettingsLauncher settingsLauncher, ShortcutMap map)
+        IPowerCommands power, IAppLauncher launcher, ISettingsLauncher settingsLauncher, ShortcutMap map,
+        AppearanceService appearance)
     {
         _settingsLauncher = settingsLauncher;
+        _appearance = appearance;
         _map = map;
-        _map.Changed += () => _ui?.Post(_ => { OnPropertyChanged(nameof(HintsText)); OnPropertyChanged(nameof(ActionsChip)); PrefixChip = _map.ChipFor(Text); }, null);
+        _prefixChips = BuildPrefixChips();
+        _map.Changed += () => _ui?.Post(_ =>
+        {
+            OnPropertyChanged(nameof(HintsText));
+            OnPropertyChanged(nameof(ActionsChip));
+            PrefixChip = _map.ChipFor(Text);
+            PrefixChips = BuildPrefixChips();
+        }, null);
         _backend = backend;
         _catalog = catalog;
         _settings = settings;
@@ -50,8 +67,12 @@ public sealed partial class LauncherViewModel : ObservableObject
         UserName = UserInfo.GetDisplayName();
         Initials = ComputeInitials(UserName);
         LoadAvatar();
+        // Precarga única, fuera del hilo UI: archivos recientes, cultura es-AR del saludo y navegador predeterminado (así la primera apertura no paga esos costos).
+        _ = Task.Run(() => { _recentFiles.Refresh(); Greeting.DateText(DateTime.Now); DefaultBrowser.GetProgId(); });
         _settings.Changed += _ => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
         _catalog.Changed += () => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
+        // Cambio de tema con la launcher visible: los pinceles de las tarjetas de categoría dependen del tema.
+        _appearance.Changed += () => { if (_shown) RefreshHome(); };
     }
 
     // --- Estado observable -------------------------------------------------------------------------------------
@@ -79,6 +100,18 @@ public sealed partial class LauncherViewModel : ObservableObject
     [ObservableProperty] private PanelMode _panelMode;
     [ObservableProperty] private string _panelFilter = "";
     [ObservableProperty] private IReadOnlyList<ActionVm> _panelItems = [];
+
+    // Inicio: saludo, chips de prefijos, anclados o sugeridos, color de la categoría abierta.
+    [ObservableProperty] private string _greetingText = "";
+    [ObservableProperty] private string _dateText = "";
+    [ObservableProperty] private IReadOnlyList<PrefixChipVm> _prefixChips;
+    [ObservableProperty] private bool _isSuggestions;
+    [ObservableProperty] private IconRef? _openCategoryIcon;
+    [ObservableProperty] private System.Windows.Media.Brush? _openCategoryBrush;
+
+    public string PinnedTitle => IsSuggestions ? "Sugeridos para anclar" : "Anclados";
+
+    partial void OnIsSuggestionsChanged(bool value) => OnPropertyChanged(nameof(PinnedTitle));
 
     public string UserName { get; }
     public string Initials { get; }
@@ -151,13 +184,54 @@ public sealed partial class LauncherViewModel : ObservableObject
     public void OnShown()
     {
         _shown = true;
+        RefreshClock();
+        ScheduleClock();
         RefreshHome();
+        // Archivos recientes: se revisa la carpeta en el pool (un stat; relee solo si cambió) y, si hay novedades, se rearman los Recientes.
+        _ = Task.Run(() => _recentFiles.Refresh()).ContinueWith(t =>
+        {
+            if (t.IsCompletedSuccessfully && t.Result)
+                _ui?.Post(_ => { if (_shown) RebuildRecents(); }, null);
+        }, TaskScheduler.Default);
+    }
+
+    // --- Reloj del saludo: UN timer de un solo disparo al próximo cambio de minuto, solo con la ventana visible ---
+
+    private DispatcherTimer? _clock;
+
+    private void RefreshClock()
+    {
+        var now = DateTime.Now;
+        GreetingText = Greeting.Compose(now, UserName);
+        DateText = Greeting.DateText(now);
+    }
+
+    private void ScheduleClock()
+    {
+        _clock ??= CreateClock();
+        _clock.Stop();
+        _clock.Interval = TimeSpan.FromMilliseconds(Greeting.MillisecondsToNextMinute(DateTime.Now) + 15);
+        _clock.Start();
+    }
+
+    private DispatcherTimer CreateClock()
+    {
+        var t = new DispatcherTimer(DispatcherPriority.Background);
+        t.Tick += (_, _) =>
+        {
+            t.Stop(); // un solo disparo: se reprograma recién si la ventana sigue visible
+            if (!_shown) return;
+            RefreshClock();
+            ScheduleClock();
+        };
+        return t;
     }
 
     /// <summary>Libera todo lo transitorio: texto, resultados, categoría abierta y paneles.</summary>
     public void OnHidden()
     {
         _shown = false;
+        _clock?.Stop(); // en reposo no hay timer
         CancelConfirm();
         _searchCts?.Cancel();
         PanelMode = PanelMode.None;
@@ -299,20 +373,17 @@ public sealed partial class LauncherViewModel : ObservableObject
             if (pinned.Count >= MaxPinned) break;
             if (byId.TryGetValue(id, out var app)) pinned.Add(new TileVm(app));
         }
+        if (pinned.Count == 0)
+        {
+            // Sin anclados: sugeridos para anclar (frecencia o apps comunes) + el tile "Anclar".
+            foreach (var app in SuggestedApps(apps)) pinned.Add(new TileVm(app, isSuggestion: true));
+            IsSuggestions = true;
+        }
+        else IsSuggestions = false;
         if (pinned.Count < MaxPinned) pinned.Add(new TileVm(null));
         Pinned = pinned;
 
-        var recents = new List<RecentVm>(MaxRecents);
-        if (_backend.Ready.IsCompletedSuccessfully)
-        {
-            var now = DateTimeOffset.UtcNow;
-            foreach (var (id, at) in _backend.Ready.Result.Frecency.Recent(MaxRecents * 5))
-            {
-                if (recents.Count >= MaxRecents) break;
-                if (byId.TryGetValue(id, out var app)) recents.Add(new RecentVm(app, RelativeTime.Format(at, now)));
-            }
-        }
-        Recents = recents;
+        RebuildRecents(byId);
 
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var a in apps)
@@ -322,9 +393,10 @@ public sealed partial class LauncherViewModel : ObservableObject
         }
         var hidden = new HashSet<string>(Settings.HiddenCategories, StringComparer.OrdinalIgnoreCase);
         var ordered = CategoryOrdering.Effective(Settings.CategoryOrder, counts.Keys);
+        bool dark = _appearance.IsDark;
         var cats = new List<CategoryVm>();
         foreach (var n in ordered)
-            if (!hidden.Contains(n) && counts.TryGetValue(n, out int cnt) && cnt > 0) cats.Add(new CategoryVm(n, cnt));
+            if (!hidden.Contains(n) && counts.TryGetValue(n, out int cnt) && cnt > 0) cats.Add(new CategoryVm(n, cnt, dark));
         Categories = cats;
 
         if (OpenCategory is { } open) BuildCategoryGrid(open);
@@ -332,6 +404,86 @@ public sealed partial class LauncherViewModel : ObservableObject
         // Conserva la zona activa y su selección si aún es válida.
         if (zone == HomeZone.CategoryGrid && OpenCategory is null) zone = HomeZone.Categories;
         SetZone(CountOf(zone) > 0 ? zone : HomeZone.Search);
+    }
+
+    private IReadOnlyList<AppEntry> SuggestedApps(IReadOnlyList<AppEntry> apps)
+    {
+        Func<string, double> boost = _backend.Ready.IsCompletedSuccessfully
+            ? _backend.Ready.Result.Frecency.Boost
+            : static _ => 0;
+        // El navegador predeterminado solo se consulta si hace falta (sin frecencia suficiente).
+        var browser = Suggestions.BrowserNamesFor(DefaultBrowser.GetProgId());
+        return Suggestions.Pick(apps, boost, browser);
+    }
+
+    /// <summary>Recientes: apps (frecencia) y archivos recientes de Windows mezclados por fecha. Hasta 5.</summary>
+    private void RebuildRecents(Dictionary<string, AppEntry>? byId = null)
+    {
+        if (byId is null)
+        {
+            byId = new Dictionary<string, AppEntry>(StringComparer.Ordinal);
+            foreach (var a in _catalog.Apps) byId[a.Id] = a;
+        }
+        var appCands = new List<RecentCandidate>(MaxRecents);
+        if (_backend.Ready.IsCompletedSuccessfully)
+        {
+            foreach (var (id, at) in _backend.Ready.Result.Frecency.Recent(MaxRecents * 5))
+            {
+                if (appCands.Count >= MaxRecents) break;
+                if (byId.TryGetValue(id, out var app)) appCands.Add(new RecentCandidate(RecentKind.App, id, app.Name, at));
+            }
+        }
+        var files = _recentFiles.Snapshot ?? [];
+        var fileByPath = new Dictionary<string, RecentFile>(files.Count, StringComparer.OrdinalIgnoreCase);
+        var fileCands = new List<RecentCandidate>(files.Count);
+        foreach (var f in files)
+        {
+            fileByPath[f.LnkPath] = f;
+            fileCands.Add(new RecentCandidate(RecentKind.File, f.LnkPath, f.Name, f.At));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var recents = new List<RecentVm>(MaxRecents);
+        foreach (var c in RecentsMixer.Mix(appCands, fileCands, MaxRecents))
+        {
+            string when = RelativeTime.Format(c.At, now);
+            if (c.Kind == RecentKind.App) recents.Add(new RecentVm(byId[c.Key], when));
+            else recents.Add(new RecentVm(fileByPath[c.Key], when));
+        }
+        var zone = ActiveZone;
+        int sel = _zoneSel[(int)HomeZone.Recents];
+        Recents = recents;
+        if (zone == HomeZone.Recents)
+        {
+            if (recents.Count > 0) SetZone(HomeZone.Recents, Math.Min(sel, recents.Count - 1));
+            else SetZone(HomeZone.Search);
+        }
+    }
+
+    private IReadOnlyList<PrefixChipVm> BuildPrefixChips()
+    {
+        // Orden del Inicio: Archivos, Calcular, Portapapeles, Ventanas, Comandos, Snippets (prefijos efectivos de ShortcutMap).
+        (string Id, string Name, string Glyph)[] defs =
+        [
+            (ShortcutIds.PrefixFiles, "Archivos", "E8A5"),
+            (ShortcutIds.PrefixCalculator, "Calcular", "E8EF"),
+            (ShortcutIds.PrefixClipboard, "Portapapeles", "E77F"),
+            (ShortcutIds.PrefixWindows, "Ventanas", "E8A7"),
+            (ShortcutIds.PrefixCommands, "Comandos", "E756"),
+            (ShortcutIds.PrefixSnippets, "Snippets", "E943"),
+        ];
+        var list = new List<PrefixChipVm>(defs.Length);
+        foreach (var (id, name, glyph) in defs)
+            list.Add(new PrefixChipVm(name, IconRef.FromGlyph(glyph), _map.Prefix(id)));
+        return list;
+    }
+
+    /// <summary>Clic en un chip de prefijo: escribe el prefijo en la búsqueda y deja el foco ahí.</summary>
+    public void InsertPrefix(PrefixChipVm chip)
+    {
+        if (IsPanelOpen) ClosePanel();
+        Text = chip.Insert;
+        FocusSearchRequested?.Invoke();
     }
 
     private void BuildCategoryGrid(string category)
@@ -427,13 +579,17 @@ public sealed partial class LauncherViewModel : ObservableObject
             case HomeZone.Recents:
             case HomeZone.Categories:
             {
-                int i = Sel + delta;
-                if (i >= 0 && i < Items(ActiveZone).Count) SetZone(ActiveZone, i);
+                // Recientes: lista vertical (±1). Categorías: grilla de 2 columnas (±2 y, en la última fila incompleta, al último).
+                int step = ActiveZone == HomeZone.Categories ? CategoryColumns : 1;
+                int count = Items(ActiveZone).Count;
+                int i = Sel + delta * step;
+                if (i >= 0 && i < count) SetZone(ActiveZone, i);
                 else if (i < 0)
                 {
                     int last = Pinned.Count == 0 ? 0 : ((Pinned.Count - 1) / GridColumns) * GridColumns;
                     SetZone(Pinned.Count > 0 ? HomeZone.Pinned : HomeZone.Search, last);
                 }
+                else if (step > 1 && Sel / step < (count - 1) / step) SetZone(ActiveZone, count - 1);
                 return true;
             }
             case HomeZone.CategoryGrid:
@@ -462,13 +618,22 @@ public sealed partial class LauncherViewModel : ObservableObject
                 return true;
             }
             case HomeZone.Recents when delta > 0 && Categories.Count > 0:
-                SetZone(HomeZone.Categories, Math.Min(Sel, Categories.Count - 1));
+                // Misma fila visual: la fila r de Recientes queda frente a la tarjeta de la fila r (primera columna).
+                SetZone(HomeZone.Categories, Math.Min(Sel * CategoryColumns, Categories.Count - 1));
                 return true;
-            case HomeZone.Categories when delta < 0 && Recents.Count > 0:
-                SetZone(HomeZone.Recents, Math.Min(Sel, Recents.Count - 1));
-                return true;
-            case HomeZone.Recents:
             case HomeZone.Categories:
+            {
+                // Grilla de 2 columnas: ← / → dentro de la fila; desde la primera columna, ← pasa a Recientes.
+                int col = Sel % CategoryColumns;
+                if (delta > 0)
+                {
+                    if (col + 1 < CategoryColumns && Sel + 1 < Categories.Count) SetZone(HomeZone.Categories, Sel + 1);
+                }
+                else if (col > 0) SetZone(HomeZone.Categories, Sel - 1);
+                else if (Recents.Count > 0) SetZone(HomeZone.Recents, Math.Min(Sel / CategoryColumns, Recents.Count - 1));
+                return true;
+            }
+            case HomeZone.Recents:
                 return true;
         }
         return false;
@@ -496,6 +661,9 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     public void OpenCategoryByName(string name)
     {
+        var set = CategoryBrushes.For(name, _appearance.IsDark);
+        OpenCategoryIcon = IconRef.FromGlyph(ZeroStart.Core.Apps.Categories.GlyphFor(name));
+        OpenCategoryBrush = set.Foreground;
         OpenCategory = name;
         BuildCategoryGrid(name);
         SetZone(HomeZone.CategoryGrid, 0);
@@ -534,7 +702,7 @@ public sealed partial class LauncherViewModel : ObservableObject
         {
             case HomeZone.Pinned when Pinned[Sel] is { } t: ActivateTile(t); break;
             case HomeZone.CategoryGrid when _categoryTiles.Count > 0: ActivateTile(_categoryTiles[Sel]); break;
-            case HomeZone.Recents when Recents.Count > 0: LaunchApp(Recents[Sel].App); break;
+            case HomeZone.Recents when Recents.Count > 0: ActivateRecent(Recents[Sel]); break;
             case HomeZone.Categories when Categories.Count > 0: OpenCategoryByName(Categories[Sel].Name); break;
         }
     }
@@ -547,7 +715,20 @@ public sealed partial class LauncherViewModel : ObservableObject
         else FocusSearchRequested?.Invoke();
     }
 
-    public void ActivateRecent(RecentVm r) => LaunchApp(r.App);
+    public void ActivateRecent(RecentVm r)
+    {
+        if (r.App is { } app) LaunchApp(app);
+        else if (r.File is { } file)
+        {
+            // Archivo reciente de Windows: se abre el .lnk por shell (sin frecencia).
+            HideRequested?.Invoke();
+            _ = Task.Run(() =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file.LnkPath) { UseShellExecute = true })?.Dispose(); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Abrir reciente: " + ex); }
+            });
+        }
+    }
 
     public void LaunchApp(AppEntry app)
     {
@@ -658,7 +839,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     private AppEntry? CurrentHomeApp() => ActiveZone switch
     {
         HomeZone.Pinned when Pinned.Count > Sel => Pinned[Sel].App,
-        HomeZone.Recents when Recents.Count > Sel => Recents[Sel].App,
+        HomeZone.Recents when Recents.Count > Sel => Recents[Sel].App, // null si es un archivo reciente (sin acciones)
         HomeZone.CategoryGrid when _categoryTiles.Count > Sel => _categoryTiles[Sel].App,
         _ => null,
     };
@@ -673,6 +854,12 @@ public sealed partial class LauncherViewModel : ObservableObject
             if (!list.Remove(id) && list.Count < MaxPinned) list.Add(id);
             return s with { Pinned = list };
         });
+    }
+
+    /// <summary>Botón de pin de un sugerido: lo ancla.</summary>
+    public void PinSuggestion(TileVm tile)
+    {
+        if (tile is { IsSuggestion: true, App: { } app }) TogglePin(app.Id);
     }
 
     /// <summary>Drag-and-drop: mueve <paramref name="sourceId"/> a la posición de <paramref name="target"/>.</summary>

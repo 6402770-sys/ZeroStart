@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using ZeroStart.App.Icons;
 using ZeroStart.App.Settings;
 using ZeroStart.App.ViewModels;
+using ZeroStart.App.Visuals;
+using ZeroStart.Core.Appearance;
 using ZeroStart.Core.Apps;
 using ZeroStart.Core.Calc;
 using ZeroStart.Core.Clipboard;
@@ -41,18 +43,21 @@ public partial class App : Application
     private GlobalHotkeyService? _hotkeys;
     private ClipboardListener? _clipboardListener;
     private SnippetExpander? _snippetExpander;
-    private string _theme = "System";
+    private bool _startedWithHardware;
     private string _alternateHotkey = "";
 
     private const int AlternateHotkeyId = 1;
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // Sin D3D: ahorra decenas de MB de private bytes y la UI es chica (720x600).
-        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         base.OnStartup(e);
 
-        _mutex = new Mutex(true, @"Local\ZeroStart.SingleInstance", out bool isFirst);
+        // Tras un reinicio propio (--restarted) el proceso anterior todavía puede estar cerrándose: se espera el mutex hasta 5 s.
+        bool restarted = e.Args.Contains(AppRestart.RestartedArg, StringComparer.OrdinalIgnoreCase);
+        _mutex = new Mutex(false, @"Local\ZeroStart.SingleInstance");
+        bool isFirst;
+        try { isFirst = _mutex.WaitOne(restarted ? AppRestart.MutexWait : TimeSpan.Zero); }
+        catch (AbandonedMutexException) { isFirst = true; } // el proceso anterior murió sin soltarlo: ahora es nuestro
         if (!isFirst)
         {
             ShowPipe.TrySignalRunningInstance();
@@ -70,6 +75,8 @@ public partial class App : Application
         sc.AddSingleton(sp => new ShortcutMap(sp.GetRequiredService<SettingsStore>()));
         sc.AddSingleton<BackendLoader>();
         sc.AddSingleton<IconImageCache>();
+        sc.AddSingleton(sp => new AppearanceService(sp.GetRequiredService<SettingsStore>().Current.General, _startedWithHardware, Dispatcher));
+        sc.AddSingleton<AppRestart>();
         sc.AddSingleton<LauncherViewModel>();
         AddServices(sc);
         sc.AddSingleton<LauncherWindow>();
@@ -84,10 +91,16 @@ public partial class App : Application
         IconImageCache.Instance = _services.GetRequiredService<IconImageCache>();
 
         var general = _services.GetRequiredService<SettingsStore>().Current.General;
-        _theme = general.Theme;
-        if (!ThemeService.IsDark(_theme)) ThemeService.Apply(_theme); // el XAML ya arranca en oscuro
+        // Modo de render del proceso (se fija acá, antes de crear la primera ventana): Sólido = software (sin D3D: ahorra
+        // decenas de MB de private bytes); Acrílico/Mica = hardware, para que el fondo del sistema se vea.
+        // Cambiar entre Sólido y los otros pide reiniciar (AppearanceService.RestartRequired + AppRestart).
+        _startedWithHardware = Backdrop.NeedsHardware(Backdrop.Parse(general.Backdrop));
+        if (!_startedWithHardware)
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        var appearance = _services.GetRequiredService<AppearanceService>();
+        if (!appearance.IsDark) ThemeService.Apply(general.Theme); // el XAML ya arranca en oscuro
+        _services.GetRequiredService<SettingsStore>().Changed += appearance.Apply;
         var launcher = _services.GetRequiredService<LauncherWindow>();
-        if (!ThemeService.IsDark(_theme)) launcher.SetDarkMode(false);
         _services.GetRequiredService<TrayService>();
         _services.GetRequiredService<TrimService>();
 
@@ -223,11 +236,6 @@ public partial class App : Application
                 _alternateHotkey = s.General.AlternateHotkey;
                 ApplyAlternate(_alternateHotkey, toggle);
             }
-            if (s.General.Theme != _theme)
-            {
-                _theme = s.General.Theme;
-                Dispatcher.BeginInvoke(() => launcher.SetDarkMode(ThemeService.Apply(_theme)));
-            }
         };
 
         // Autoexpansión de snippets: el expander activa/desactiva el sink del hook según los settings.
@@ -301,6 +309,7 @@ public partial class App : Application
         _clipboardListener?.Dispose();
         FlushFrecency();
         _services?.Dispose();
+        try { _mutex?.ReleaseMutex(); } catch (ApplicationException) { /* no era nuestro */ }
         _mutex?.Dispose();
         base.OnExit(e);
     }

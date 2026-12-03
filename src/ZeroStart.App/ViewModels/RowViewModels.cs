@@ -1,6 +1,9 @@
 using System.Windows.Input;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ZeroStart.App.Visuals;
 using ZeroStart.Core.Apps;
+using ZeroStart.Core.Home;
 using ZeroStart.Core.Search;
 
 namespace ZeroStart.App.ViewModels;
@@ -10,11 +13,12 @@ public abstract partial class SelectableVm : ObservableObject
     [ObservableProperty] private bool _isSelected;
 }
 
-/// <summary>Tile de la grilla (anclados o categoría). <see cref="IsAddTile"/> = "+ Anclar".</summary>
-public sealed class TileVm(AppEntry? app) : SelectableVm
+/// <summary>Tile de la grilla (anclados, sugeridos o categoría). <see cref="IsAddTile"/> = "Anclar"; <see cref="IsSuggestion"/> = sugerido (con botón de pin al hover).</summary>
+public sealed class TileVm(AppEntry? app, bool isSuggestion = false) : SelectableVm
 {
     public AppEntry? App { get; } = app;
     public bool IsAddTile => App is null;
+    public bool IsSuggestion { get; } = isSuggestion;
     public string Name => App?.Name ?? "Anclar";
     public IconRef? Icon => App?.Icon;
 }
@@ -24,19 +28,51 @@ public sealed class TileRowVm(IReadOnlyList<TileVm> tiles)
     public IReadOnlyList<TileVm> Tiles { get; } = tiles;
 }
 
-public sealed class RecentVm(AppEntry app, string when) : SelectableVm
+/// <summary>Fila de Recientes: una app (frecencia) o un archivo reciente de Windows (el .lnk).</summary>
+public sealed class RecentVm : SelectableVm
 {
-    public AppEntry App { get; } = app;
-    public string Name => App.Name;
-    public IconRef Icon => App.Icon;
-    public string When { get; } = when;
+    public RecentVm(AppEntry app, string when) { App = app; When = when; Name = app.Name; Icon = app.Icon; }
+
+    public RecentVm(RecentFile file, string when)
+    {
+        File = file;
+        When = when;
+        Name = file.Name;
+        Icon = IconRef.FromPath(file.LnkPath);
+    }
+
+    public AppEntry? App { get; }
+    public RecentFile? File { get; }
+    public string Name { get; }
+    public IconRef Icon { get; }
+    public string When { get; }
 }
 
-public sealed class CategoryVm(string name, int count) : SelectableVm
+/// <summary>Tarjeta de categoría del Inicio, con los colores de la paleta para el tema vigente.</summary>
+public sealed class CategoryVm : SelectableVm
 {
-    public string Name { get; } = name;
-    public int Count { get; } = count;
-    public IconRef Icon { get; } = IconRef.FromGlyph(Categories.GlyphFor(name));
+    public CategoryVm(string name, int count, bool dark)
+    {
+        Name = name;
+        Count = count;
+        Icon = IconRef.FromGlyph(Categories.GlyphFor(name));
+        var set = CategoryBrushes.For(name, dark);
+        TintBrush = set.Tint;
+        ForegroundBrush = set.Foreground;
+    }
+
+    public string Name { get; }
+    public int Count { get; }
+    public IconRef Icon { get; }
+    public Brush TintBrush { get; }
+    public Brush ForegroundBrush { get; }
+}
+
+/// <summary>Chip de prefijo del Inicio (solo mouse): al hacer clic escribe <see cref="Insert"/> en la búsqueda.</summary>
+public sealed record PrefixChipVm(string Name, IconRef Icon, string Insert)
+{
+    /// <summary>El prefijo efectivo sin espacios finales ("cb ", ">" …) para mostrar.</summary>
+    public string Display => Insert.Trim();
 }
 
 /// <summary>Una acción lista para mostrar/ejecutar. <see cref="IsExtra"/> = agregada por la UI (ej. Anclar).</summary>

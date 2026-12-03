@@ -4,11 +4,13 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
-using ZeroStart.Core.Shortcuts;
 using ZeroStart.App.ViewModels;
+using ZeroStart.App.Visuals;
+using ZeroStart.Core.Appearance;
 using ZeroStart.Core.Search;
+using ZeroStart.Core.Shortcuts;
 using ZeroStart.Platform.Windowing;
 
 namespace ZeroStart.App;
@@ -18,10 +20,10 @@ public partial class LauncherWindow : Window
     private const double BottomMarginDip = 12;
     private const string PinFormat = "zs-pin";
 
-    private static readonly DoubleAnimation SlideIn = Frozen(new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(120)));
-    private static readonly DoubleAnimation FadeIn = Frozen(new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+    private static readonly DropShadowEffect PanelShadow = FrozenShadow();
 
     private readonly LauncherViewModel _vm;
+    private readonly AppearanceService _appearance;
     private readonly PreviousWindowTracker _previous;
     private int _previewVersion;
     private nint _hwnd;
@@ -30,26 +32,28 @@ public partial class LauncherWindow : Window
     private TileVm? _dragCandidate;
     private bool _dragged;
     private Point _lastMouse;
+    private bool _wasCategoryView;
 
-    private static DoubleAnimation Frozen(DoubleAnimation a)
+    private static DropShadowEffect FrozenShadow()
     {
-        a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
-        a.FillBehavior = FillBehavior.Stop;
-        a.Freeze();
-        return a;
+        var e = new DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.35 };
+        e.Freeze();
+        return e;
     }
 
-    public LauncherWindow(LauncherViewModel vm, PreviousWindowTracker previous)
+    public LauncherWindow(LauncherViewModel vm, PreviousWindowTracker previous, AppearanceService appearance)
     {
         _vm = vm;
         _previous = previous;
+        _appearance = appearance;
         DataContext = vm;
         InitializeComponent();
         // El HWND se crea una sola vez, sin mostrar la ventana.
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         if (HwndSource.FromHwnd(_hwnd)?.CompositionTarget is { } target)
             target.BackgroundColor = Colors.Transparent;
-        WindowEffects.ApplyDarkMicaRounded(_hwnd);
+        ApplyAppearance();
+        appearance.Changed += ApplyAppearance;
 
         Deactivated += (_, _) => { _lastAutoHideTicks = Environment.TickCount64; Hide(); };
         IsVisibleChanged += (_, e) => { if (e.NewValue is false) { vm.OnHidden(); ClearPreview(); } };
@@ -59,8 +63,24 @@ public partial class LauncherWindow : Window
         vm.PropertyChanged += OnVmPropertyChanged;
     }
 
-    /// <summary>Cambio de tema en caliente: modo oscuro/claro de DWM (Mica y esquinas se mantienen).</summary>
-    public void SetDarkMode(bool dark) => WindowEffects.SetDarkMode(_hwnd, dark);
+    /// <summary>
+    /// Fondo del sistema (Acrílico/Mica/Sólido), modo oscuro/claro de DWM y capa de tinte de legibilidad. Se llama al crear la
+    /// ventana y en cada cambio de tema o fondo (Acrílico ↔ Mica es en caliente; con Sólido el render por software impide el fondo del sistema).
+    /// </summary>
+    private void ApplyAppearance()
+    {
+        var kind = _appearance.Effective;
+        bool dark = _appearance.IsDark;
+        WindowEffects.ApplyBackdrop(_hwnd, kind, dark);
+
+        var surface = CategoryPalette.Surface(dark);
+        var tint = new SolidColorBrush(Color.FromArgb((byte)Math.Round(Backdrop.TintAlpha(kind) * 255), surface.R, surface.G, surface.B));
+        tint.Freeze();
+        BackdropTint.Background = tint;
+
+        // La sombra del panel solo con render por hardware (en Sólido, sin sombra).
+        PanelCard.Effect = kind == BackdropKind.Solid ? null : PanelShadow;
+    }
 
     public void Toggle()
     {
@@ -80,14 +100,20 @@ public partial class LauncherWindow : Window
     {
         _previous.Capture(_hwnd); // la ventana que tenía el foco, para pegar de vuelta ahí
         _vm.OnShown();
+        _wasCategoryView = _vm.IsCategoryView;
         WindowPlacement.PlaceBottomCenterOnCursorMonitor(_hwnd, Width, Height, BottomMarginDip);
         Show();
         ForegroundWindow.ForceForeground(_hwnd);
         Activate();
         SearchBox.Focus();
-        // Entrada: slide-up de 12 px + fade, 120 ms (sobre el elemento raíz, no la ventana).
-        RootShift.BeginAnimation(TranslateTransform.YProperty, SlideIn);
-        Root.BeginAnimation(OpacityProperty, FadeIn);
+        // Apertura (opacidad + desplazamiento + escala) y aparición escalonada del Inicio: ambas por Motion (apagables).
+        // El layout se fuerza acá para que los contenedores existan antes del primer frame.
+        Motion.Open(Root, RootScale, RootShift);
+        if (Motion.ShouldAnimate)
+        {
+            HomeView.UpdateLayout();
+            Motion.RevealStaggered(HomeView);
+        }
         PerfLog.LogFirstRender("show");
     }
 
@@ -103,6 +129,21 @@ public partial class LauncherWindow : Window
                 break;
             case nameof(LauncherViewModel.SelectedCategoryRow) when _vm.SelectedCategoryRow is { } row:
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, () => CategoryList.ScrollIntoView(row));
+                break;
+            case nameof(LauncherViewModel.IsResultsMode) when _vm.IsResultsMode && IsVisible:
+                Motion.Fade(ResultList, 90); // Inicio → resultados
+                break;
+            case nameof(LauncherViewModel.IsCategoryView) when IsVisible && _vm.IsCategoryView != _wasCategoryView:
+                // Drill-in: el contenido entra desde la derecha; al volver, desde la izquierda.
+                _wasCategoryView = _vm.IsCategoryView;
+                if (_vm.IsCategoryView) Motion.SlideIn(CategoryView, 16, 150);
+                else Motion.SlideIn(HomeContent, -16, 150);
+                break;
+            case nameof(LauncherViewModel.IsCategoryView):
+                _wasCategoryView = _vm.IsCategoryView;
+                break;
+            case nameof(LauncherViewModel.IsPanelOpen) when _vm.IsPanelOpen && IsVisible:
+                Motion.Pop(PanelCard, 0.96, 120); // origen abajo a la derecha (RenderTransformOrigin="1,1")
                 break;
             case nameof(LauncherViewModel.PanelMode):
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
@@ -324,7 +365,7 @@ public partial class LauncherWindow : Window
 
     private void Tile_MouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || _dragCandidate is not { App: { } app } || _vm.IsCategoryView) return;
+        if (e.LeftButton != MouseButtonState.Pressed || _dragCandidate is not { App: { } app, IsSuggestion: false } || _vm.IsCategoryView) return;
         var d = e.GetPosition(null) - _dragOrigin;
         if (Math.Abs(d.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
@@ -376,6 +417,21 @@ public partial class LauncherWindow : Window
     private void Category_MouseUp(object sender, MouseButtonEventArgs e)
     {
         if (Ctx<CategoryVm>(sender) is { } c) _vm.OpenCategoryByName(c.Name);
+    }
+
+    private void Chip_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<PrefixChipVm>(sender) is not { } chip) return;
+        _vm.InsertPrefix(chip);
+        SearchBox.Focus();
+        SearchBox.CaretIndex = SearchBox.Text.Length;
+        e.Handled = true;
+    }
+
+    private void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<TileVm>(sender) is { } t) _vm.PinSuggestion(t);
+        e.Handled = true;
     }
 
     private void Breadcrumb_MouseUp(object sender, MouseButtonEventArgs e) => _vm.CloseCategory();

@@ -1,17 +1,26 @@
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
+using ZeroStart.Core.Appearance;
 
 namespace ZeroStart.Platform.Windowing;
 
 public static class WindowEffects
 {
-    /// <summary>Mica (DWMWA_SYSTEMBACKDROP_TYPE=2), esquinas redondeadas y modo oscuro/claro de la barra (por defecto oscuro).</summary>
-    public static unsafe void ApplyDarkMicaRounded(nint hwnd, bool dark = true)
+    /// <summary>
+    /// Fondo del sistema (DWMWA_SYSTEMBACKDROP_TYPE): Acrílico = TRANSIENTWINDOW (3), Mica = MAINWINDOW (2), Sólido = NONE (1).
+    /// También esquinas redondeadas y modo oscuro/claro. Se puede llamar de nuevo para cambiar entre Acrílico y Mica en caliente.
+    /// </summary>
+    public static unsafe void ApplyBackdrop(nint hwnd, BackdropKind kind, bool dark)
     {
         var h = new HWND(hwnd);
         SetDarkMode(hwnd, dark);
-        int backdrop = 2; // DWMSBT_MAINWINDOW (Mica)
+        int backdrop = kind switch
+        {
+            BackdropKind.Acrylic => 3, // DWMSBT_TRANSIENTWINDOW
+            BackdropKind.Mica => 2,    // DWMSBT_MAINWINDOW
+            _ => 1,                    // DWMSBT_NONE
+        };
         PInvoke.DwmSetWindowAttribute(h, DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(int));
         int corner = 2; // DWMWCP_ROUND
         PInvoke.DwmSetWindowAttribute(h, DWMWINDOWATTRIBUTE.DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(int));

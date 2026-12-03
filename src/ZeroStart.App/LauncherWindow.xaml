@@ -5,6 +5,7 @@
         xmlns:app="clr-namespace:ZeroStart.App"
         xmlns:ic="clr-namespace:ZeroStart.App.Icons"
         xmlns:vm="clr-namespace:ZeroStart.App.ViewModels"
+        xmlns:vs="clr-namespace:ZeroStart.App.Visuals"
         Title="ZeroStart"
         Width="720" Height="600"
         WindowStyle="None" ResizeMode="NoResize"
@@ -37,28 +38,31 @@
             <Setter Property="Margin" Value="4,0,0,6" />
         </Style>
 
-        <!-- Superficie de item: hover y selección -->
-        <Style x:Key="ItemSurface" TargetType="Border">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                </Trigger>
-                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <!-- Resultados: la selección la mueve el mouse (MouseMove), sin hover propio -->
-        <Style x:Key="RowSurface" TargetType="Border">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                </DataTrigger>
-            </Style.Triggers>
+        <!-- Fondo/hover/selección de tiles, filas y tarjetas: vs:SelectableSurface (un solo elemento que se pinta solo). -->
+
+        <!-- Botón de pin (20 px) de los sugeridos -->
+        <Style x:Key="PinButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="4" Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                            <TextBlock Text="&#xE718;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
+                                       Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="Chip" TargetType="Border">
@@ -179,28 +183,42 @@
             </Setter>
         </Style>
 
-        <!-- Grilla: tile 104x72 (también "+ Anclar") -->
+        <!-- Tile 104x76 (anclado, sugerido, de categoría o "Anclar"). El hover escala el hijo (vs:Motion.HoverScale); la aparición escalonada, la raíz. -->
         <DataTemplate x:Key="TileTemplate" DataType="{x:Type vm:TileVm}">
-            <Border Width="104" Height="72" Style="{StaticResource ItemSurface}" AllowDrop="True"
-                    PreviewMouseLeftButtonDown="Tile_PreviewMouseDown" MouseMove="Tile_MouseMove"
-                    MouseLeftButtonUp="Tile_MouseUp" MouseRightButtonUp="Tile_RightUp" DragOver="Tile_DragOver" Drop="Tile_Drop">
-                <Grid>
-                    <StackPanel VerticalAlignment="Center" Visibility="{Binding IsAddTile, Converter={StaticResource InvBool}}">
-                        <ic:IconView Width="32" Height="32" Icon="{Binding Icon}" HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding Name}" FontSize="12" TextAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   Margin="6,6,6,0" />
-                    </StackPanel>
-                    <Grid Visibility="{Binding IsAddTile, Converter={StaticResource BoolVis}}">
-                        <Rectangle Margin="1" RadiusX="6" RadiusY="6" StrokeThickness="1" StrokeDashArray="3 3"
-                                   Stroke="{DynamicResource TextFillColorTertiaryBrush}" />
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18"
-                                       HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="Anclar" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            <Grid x:Name="TileRoot" Width="104" Height="76" AllowDrop="True" vs:Motion.Stagger="True"
+                  PreviewMouseLeftButtonDown="Tile_PreviewMouseDown" MouseMove="Tile_MouseMove"
+                  MouseLeftButtonUp="Tile_MouseUp" MouseRightButtonUp="Tile_RightUp" DragOver="Tile_DragOver" Drop="Tile_Drop">
+                <vs:SelectableSurface CornerRadius="8" IsSelected="{Binding IsSelected}" vs:Motion.HoverScale="True">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Visibility="{Binding IsAddTile, Converter={StaticResource InvBool}}">
+                            <ic:IconView Width="32" Height="32" Icon="{Binding Icon}" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" FontSize="12" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Margin="6,6,6,0" />
                         </StackPanel>
+                        <Grid Visibility="{Binding IsAddTile, Converter={StaticResource BoolVis}}">
+                            <Rectangle Margin="1" RadiusX="7" RadiusY="7" StrokeThickness="1" StrokeDashArray="3 3"
+                                       Stroke="{DynamicResource TextFillColorTertiaryBrush}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18"
+                                           HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="Anclar" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
-                </Grid>
-            </Border>
+                </vs:SelectableSurface>
+                <!-- Solo en los sugeridos y solo con el mouse encima -->
+                <Button x:Name="PinBtn" Style="{StaticResource PinButton}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,4,4,0" Visibility="Collapsed" ToolTip="Anclar" Click="Pin_Click" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding ElementName=TileRoot, Path=IsMouseOver}" Value="True" />
+                        <Condition Binding="{Binding IsSuggestion}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="PinBtn" Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate x:Key="TileRowTemplate" DataType="{x:Type vm:TileRowVm}">
@@ -213,8 +231,10 @@
             </ItemsControl>
         </DataTemplate>
 
+        <!-- Reciente: app o archivo, 32 px -->
         <DataTemplate x:Key="RecentTemplate" DataType="{x:Type vm:RecentVm}">
-            <Border Height="32" Style="{StaticResource ItemSurface}" MouseLeftButtonUp="Recent_MouseUp" MouseRightButtonUp="Recent_RightUp">
+            <vs:SelectableSurface Height="32" CornerRadius="6" IsSelected="{Binding IsSelected}"
+                                  MouseLeftButtonUp="Recent_MouseUp" MouseRightButtonUp="Recent_RightUp">
                 <Grid Margin="8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -224,36 +244,56 @@
                     <ic:IconView Width="18" Height="18" Icon="{Binding Icon}" />
                     <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" Margin="10,0,8,0" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="2" Text="{Binding When}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding When}" Style="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center" />
                 </Grid>
-            </Border>
+            </vs:SelectableSurface>
         </DataTemplate>
 
+        <!-- Tarjeta de categoría 52 px con el tinte de la paleta -->
         <DataTemplate x:Key="CategoryTemplate" DataType="{x:Type vm:CategoryVm}">
-            <Border Height="32" Style="{StaticResource ItemSurface}" MouseLeftButtonUp="Category_MouseUp">
-                <Grid Margin="8,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <ic:IconView Width="18" Height="18" Icon="{Binding Icon}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" Margin="10,0,8,0" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="2" Text="{Binding Count}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
-                </Grid>
-            </Border>
+            <Grid Height="52" Margin="4" vs:Motion.Stagger="True">
+                <vs:SelectableSurface CornerRadius="8" Fill="{Binding TintBrush}" IsSelected="{Binding IsSelected}"
+                                      SelectedStrokeKey="AccentFillColorDefaultBrush" BringIntoViewOnSelect="True"
+                                      vs:Motion.HoverScale="True" MouseLeftButtonUp="Category_MouseUp">
+                    <Grid Margin="10,8,10,7">
+                        <ic:IconView Width="16" Height="16" Icon="{Binding Icon}" Foreground="{Binding ForegroundBrush}"
+                                     HorizontalAlignment="Left" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{Binding ForegroundBrush}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{Binding ForegroundBrush}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </vs:SelectableSurface>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Chip de prefijo del Inicio (solo mouse) -->
+        <DataTemplate x:Key="PrefixChipTemplate" DataType="{x:Type vm:PrefixChipVm}">
+            <Grid Height="28" Margin="0,0,6,0" vs:Motion.Stagger="True">
+                <Border CornerRadius="14" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                    <vs:SelectableSurface CornerRadius="13" Cursor="Hand" MouseLeftButtonUp="Chip_MouseUp">
+                        <StackPanel Orientation="Horizontal" Margin="9,0" VerticalAlignment="Center">
+                            <ic:IconView Width="12" Height="12" Icon="{Binding Icon}"
+                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Display}" FontSize="11" FontFamily="Cascadia Mono, Consolas" Margin="5,0,0,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </vs:SelectableSurface>
+                </Border>
+            </Grid>
         </DataTemplate>
 
         <!-- Resultados -->
         <DataTemplate DataType="{x:Type vm:HeaderRowVm}">
-            <TextBlock Text="{Binding Text}" Style="{StaticResource Muted}" Height="28" Padding="20,10,0,0" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource SectionTitle}" Height="28" Padding="20,10,0,0" Margin="0" />
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type vm:ItemRowVm}">
-            <Border Height="40" Margin="8,0" Style="{StaticResource RowSurface}"
-                    MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp" MouseRightButtonUp="Row_RightUp">
-                <Grid Margin="10,0">
+            <vs:SelectableSurface Height="44" Margin="8,0" CornerRadius="6" Indicator="True" IsSelected="{Binding IsSelected}"
+                                  HoverBrushKey="SubtleFillColorTertiaryBrush"
+                                  MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp" MouseRightButtonUp="Row_RightUp">
+                <Grid Margin="14,0,10,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -278,37 +318,39 @@
                     <TextBlock Grid.Column="2" Text="{Binding Tag}" Style="{StaticResource Muted}" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                 </Grid>
-            </Border>
+            </vs:SelectableSurface>
         </DataTemplate>
 
+        <!-- Tarjeta de la calculadora: tinte de acento al 12 % (capa propia, para no atenuar el texto) -->
         <DataTemplate DataType="{x:Type vm:CalcRowVm}">
-            <Border Height="64" Margin="8,4" CornerRadius="8" BorderThickness="1"
-                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                    Background="{DynamicResource ControlFillColorDefaultBrush}"
-                    MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp" MouseRightButtonUp="Row_RightUp">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Grid Margin="16,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <ic:IconView Width="28" Height="28" Icon="{Binding Icon}" />
-                    <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="2" Text="Enter copia" Style="{StaticResource Muted}" VerticalAlignment="Center" />
-                </Grid>
-            </Border>
+            <Grid Height="64" Margin="8,4"
+                  MouseMove="Row_MouseMove" MouseLeftButtonUp="Row_MouseUp" MouseRightButtonUp="Row_RightUp">
+                <Border CornerRadius="8" Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.12" />
+                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid Margin="16,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ic:IconView Width="28" Height="28" Icon="{Binding Icon}" />
+                        <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="Enter copia" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="DetailActionTemplate" DataType="{x:Type vm:ActionVm}">
@@ -335,7 +377,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="PanelActionTemplate" DataType="{x:Type vm:ActionVm}">
-            <Border Height="32" Style="{StaticResource ItemSurface}" MouseMove="PanelItem_MouseMove" MouseLeftButtonUp="PanelItem_MouseUp">
+            <vs:SelectableSurface Height="32" CornerRadius="6" IsSelected="{Binding IsSelected}" HoverBrushKey="SubtleFillColorSecondaryBrush" MouseMove="PanelItem_MouseMove" MouseLeftButtonUp="PanelItem_MouseUp">
                 <Grid Margin="10,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -356,13 +398,20 @@
                         <TextBlock Text="{Binding Chip}" Style="{StaticResource Muted}" FontSize="11" />
                     </Border>
                 </Grid>
-            </Border>
+            </vs:SelectableSurface>
         </DataTemplate>
     </Window.Resources>
 
+    <!-- Capa 0: tinte de legibilidad sobre el fondo del sistema (Acrílico/Mica) u opaco (Sólido). Fija: no participa de la animación de apertura. -->
+    <Grid>
+    <Border x:Name="BackdropTint" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+
     <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform>
-            <TranslateTransform x:Name="RootShift" />
+            <TransformGroup>
+                <ScaleTransform x:Name="RootScale" />
+                <TranslateTransform x:Name="RootShift" />
+            </TransformGroup>
         </Grid.RenderTransform>
         <Grid.RowDefinitions>
             <RowDefinition Height="52" />
@@ -380,10 +429,12 @@
             </Grid.ColumnDefinitions>
             <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
                        VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            <Border Grid.Column="1" Style="{StaticResource Chip}" Margin="10,0,0,0"
-                    Visibility="{Binding PrefixChip, Converter={StaticResource NotEmpty}}">
-                <TextBlock Text="{Binding PrefixChip}" FontSize="12" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-            </Border>
+            <!-- Chip del prefijo activo: fondo de acento al 20 % (capa propia) y texto primario -->
+            <Grid Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                  Visibility="{Binding PrefixChip, Converter={StaticResource NotEmpty}}">
+                <Border CornerRadius="4" Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.2" />
+                <TextBlock Text="{Binding PrefixChip}" FontSize="12" Padding="6,2" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Grid>
             <TextBox x:Name="SearchBox" Grid.Column="2" Margin="12,0,12,0" FontSize="16"
                      Style="{StaticResource SearchTextBox}" Tag="Buscar apps, archivos, comandos…"
                      Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
@@ -400,13 +451,40 @@
         <Grid Grid.Row="1" x:Name="ContentHost">
             <!-- Inicio -->
             <Grid x:Name="HomeView" Visibility="{Binding IsResultsMode, Converter={StaticResource InvBool}}">
-                <Grid Margin="16,14,16,0" Visibility="{Binding IsCategoryView, Converter={StaticResource InvBool}}">
+                <Grid x:Name="HomeContent" Margin="16,0,16,0" Visibility="{Binding IsCategoryView, Converter={StaticResource InvBool}}">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Anclados" Style="{StaticResource SectionTitle}" />
+
+                    <!-- Chips de prefijos (solo mouse) -->
+                    <ItemsControl Grid.Row="0" Margin="0,10,0,0" ItemsSource="{Binding PrefixChips}" Focusable="False"
+                                  ItemTemplate="{StaticResource PrefixChipTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+
+                    <!-- Saludo -->
+                    <Grid Grid.Row="1" Margin="4,14,4,0">
+                        <TextBlock Text="{Binding GreetingText}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   HorizontalAlignment="Left" MaxWidth="440" />
+                        <TextBlock Text="{Binding DateText}" Style="{StaticResource Muted}" HorizontalAlignment="Right"
+                                   VerticalAlignment="Bottom" Margin="0,0,0,3" />
+                    </Grid>
+
+                    <!-- Anclados / Sugeridos para anclar -->
+                    <StackPanel Grid.Row="2" Margin="0,14,0,0">
+                        <Grid>
+                            <TextBlock Text="{Binding PinnedTitle}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="clic derecho &#x2192; Anclar" Style="{StaticResource Muted}" FontSize="11"
+                                       HorizontalAlignment="Right" Margin="0,0,4,6" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Visibility="{Binding IsSuggestions, Converter={StaticResource BoolVis}}" />
+                        </Grid>
                         <ItemsControl ItemsSource="{Binding Pinned}" ItemTemplate="{StaticResource TileTemplate}" Focusable="False">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -415,24 +493,40 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </StackPanel>
-                    <Grid Grid.Row="1" Margin="0,14,0,0">
+
+                    <!-- Recientes (izquierda) y Categorías (derecha) -->
+                    <Grid Grid.Row="3" Margin="0,12,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,10,0">
+                        <StackPanel>
                             <TextBlock Text="Recientes" Style="{StaticResource SectionTitle}" />
                             <ItemsControl ItemsSource="{Binding Recents}" ItemTemplate="{StaticResource RecentTemplate}" Focusable="False" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
                             <TextBlock Text="Categorías" Style="{StaticResource SectionTitle}" />
-                            <ItemsControl ItemsSource="{Binding Categories}" ItemTemplate="{StaticResource CategoryTemplate}" Focusable="False" />
-                        </StackPanel>
+                            <ScrollViewer Grid.Row="1" Margin="-4,0,-4,0" Focusable="False" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Categories}" ItemTemplate="{StaticResource CategoryTemplate}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
                     </Grid>
                 </Grid>
 
-                <!-- Vista de categoría -->
-                <Grid Margin="16,10,16,0" Visibility="{Binding IsCategoryView, Converter={StaticResource BoolVis}}">
+                <!-- Vista de categoría (drill-in) -->
+                <Grid x:Name="CategoryView" Margin="16,10,16,0" Visibility="{Binding IsCategoryView, Converter={StaticResource BoolVis}}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -440,7 +534,9 @@
                     <StackPanel Orientation="Horizontal" Margin="4,0,0,8">
                         <TextBlock x:Name="BreadcrumbHome" Text="Inicio" Style="{StaticResource Muted}" Cursor="Hand"
                                    MouseLeftButtonUp="Breadcrumb_MouseUp" FontSize="13" />
-                        <TextBlock Text=" › " Style="{StaticResource Muted}" FontSize="13" />
+                        <TextBlock Text=" &#x203A; " Style="{StaticResource Muted}" FontSize="13" />
+                        <ic:IconView Width="14" Height="14" Icon="{Binding OpenCategoryIcon}" Foreground="{Binding OpenCategoryBrush}"
+                                     Margin="0,0,6,0" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding OpenCategory}" FontSize="13" FontWeight="SemiBold" />
                     </StackPanel>
                     <ListBox x:Name="CategoryList" Grid.Row="1" Style="{StaticResource VirtualList}"
@@ -544,7 +640,8 @@
         <!-- Panel de acciones / menú de energía (overlay, sin HWND extra) -->
         <Grid x:Name="PanelHost" Grid.RowSpan="3" Visibility="{Binding IsPanelOpen, Converter={StaticResource BoolVis}}">
             <Border Background="Transparent" MouseLeftButtonDown="PanelBackdrop_MouseDown" />
-            <Border Width="300" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,46"
+            <Border x:Name="PanelCard" Width="300" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,46"
+                    RenderTransformOrigin="1,1"
                     CornerRadius="8" BorderThickness="1" Padding="6"
                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                     Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}">
@@ -559,5 +656,6 @@
                 </StackPanel>
             </Border>
         </Grid>
+    </Grid>
     </Grid>
 </Window>
