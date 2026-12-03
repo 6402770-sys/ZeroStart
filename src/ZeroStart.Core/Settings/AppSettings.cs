@@ -48,8 +48,8 @@ public sealed record GeneralSettings
     /// <summary>"System", "Light" o "Dark".</summary>
     public string Theme { get; set; } = "System";
 
-    /// <summary>Fondo de la launcher: "Acrylic" (default), "Mica" o "Solid" (ver <see cref="Appearance.Backdrop"/>). Un valor desconocido cuenta como Acrylic.</summary>
-    public string Backdrop { get; set; } = Appearance.Backdrop.Acrylic;
+    /// <summary>Fondo de la launcher: "Solid" (default, render por software y bajo consumo), "Acrylic" o "Mica" (render por hardware, ~30 MB más; ver <see cref="Appearance.Backdrop"/>). Un valor desconocido cuenta como Solid.</summary>
+    public string Backdrop { get; set; } = Appearance.Backdrop.Solid;
 
     /// <summary>Animaciones de la interfaz (apertura, aparición escalonada, hover, transiciones).</summary>
     public bool Animations { get; set; } = true;

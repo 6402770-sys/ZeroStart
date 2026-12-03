@@ -82,4 +82,13 @@ Medido en el ejecutable Release publicado (mediana de 3 corridas; ver `docs/PLAN
 | Búsqueda de apps (hilo UI, aplicar resultados) | ≤ 16 ms | 0,5–1 ms (5,6 ms la primera) |
 | Búsqueda de apps (motor, hilo del pool) | n/a | 1,5–2,8 ms (8 ms la primera) |
 
+Por modo de fondo (build publicado, mediana de 3 corridas, ZS_PERF=1, ocultar = más de 35 s tras ocultar):
+
+| Modo | Private bytes oculto | Working set oculto | Private bytes abierto (tras trim) | Apertura en frío / en caliente / tras trim | CPU 60 s oculto |
+|---|---|---|---|---|---|
+| Sólido (SoftwareOnly) | 66,6 MB | 19,1 MB | 79,1 MB | ~18 / ~16 / 14,6 ms | 62 ms |
+| Acrílico (hardware) | 94,7 MB (> 70) | 19,0 MB | 105,4 MB | 21,3 / 13,2 / 15,9 ms | 31 ms |
+| Mica (hardware) | 101,0 MB (> 70) | 20,1 MB | 108,3 MB | 17,3 / 13,1 / 15,5 ms | 31 ms |
+
+Acrílico y Mica superan el objetivo de 70 MB oculto (usan D3D); con el launcher abierto sin trim previo llegan a 114-141 MB.
 Se mide con `ZS_PERF=1` (escribe `%LOCALAPPDATA%\ZeroStart\perf.log`; sin esa variable no cuesta nada). El tiempo de apertura es hasta el primer frame renderizado (render por software).

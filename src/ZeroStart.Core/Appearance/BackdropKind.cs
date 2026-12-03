@@ -9,19 +9,19 @@ public static class Backdrop
     public const string Mica = "Mica";
     public const string Solid = "Solid";
 
-    /// <summary>Texto de settings.json → enum. Cualquier valor desconocido o vacío da Acrílico (el default).</summary>
+    /// <summary>Texto de settings.json → enum. Cualquier valor desconocido o vacío da Sólido (el default: cumple el presupuesto de RAM).</summary>
     public static BackdropKind Parse(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "mica" => BackdropKind.Mica,
-        "solid" => BackdropKind.Solid,
-        _ => BackdropKind.Acrylic,
+        "acrylic" => BackdropKind.Acrylic,
+        _ => BackdropKind.Solid,
     };
 
     public static string ToSetting(BackdropKind kind) => kind switch
     {
         BackdropKind.Mica => Mica,
-        BackdropKind.Solid => Solid,
-        _ => Acrylic,
+        BackdropKind.Acrylic => Acrylic,
+        _ => Solid,
     };
 
     /// <summary>Acrílico y Mica necesitan render por hardware; Sólido usa el render por software.</summary>

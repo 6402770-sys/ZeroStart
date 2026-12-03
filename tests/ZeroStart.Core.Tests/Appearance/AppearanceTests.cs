@@ -62,9 +62,9 @@ public sealed class BackdropTests
     [InlineData("Mica", BackdropKind.Mica)]
     [InlineData("mica", BackdropKind.Mica)]
     [InlineData("Solid", BackdropKind.Solid)]
-    [InlineData("", BackdropKind.Acrylic)]
-    [InlineData(null, BackdropKind.Acrylic)]
-    [InlineData("Cristal", BackdropKind.Acrylic)]
+    [InlineData("", BackdropKind.Solid)]
+    [InlineData(null, BackdropKind.Solid)]
+    [InlineData("Cristal", BackdropKind.Solid)]
     public void Parse(string? v, BackdropKind expected) => Backdrop.Parse(v).Should().Be(expected);
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class AppearanceSettingsTests : IDisposable
     public void Defaults() 
     {
         var g = new GeneralSettings();
-        g.Backdrop.Should().Be("Acrylic");
+        g.Backdrop.Should().Be("Solid");
         g.Animations.Should().BeTrue();
     }
 
@@ -111,7 +111,7 @@ public sealed class AppearanceSettingsTests : IDisposable
         var s = new SettingsStore(path).Load();
         s.General.Theme.Should().Be("Dark");
         s.General.WinKeyEnabled.Should().BeFalse();
-        s.General.Backdrop.Should().Be("Acrylic");
+        s.General.Backdrop.Should().Be("Solid");
         s.General.Animations.Should().BeTrue();
     }
 
