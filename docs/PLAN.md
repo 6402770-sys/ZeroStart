@@ -17,7 +17,7 @@ ReadyToRun de SPEC §Presupuesto. App: DI con `ServiceCollection` (sin Generic H
 ícono en el tray (mostrar, settings, salir) y `AppPaths` (`%LOCALAPPDATA%\ZeroStart`).
 **Verifica:** `dotnet build` y `dotnet test` en verde; la app arranca, aparece el tray y una segunda instancia sale sola.
 
-### [ ] T2 · Hook de teclado y tecla Win · careful
+### [x] T2 · Hook de teclado y tecla Win · careful
 `Platform/Input/KeyboardHook` (WH_KEYBOARD_LL en un hilo dedicado con message loop, callback < 1 ms, eventos
 despachados fuera del hook). `WinKeyInterceptor`: Win sola (down→up sin otra tecla) → se inyecta la máscara VK 0xE8
 y se dispara `Activated`. Win+cualquier tecla pasa intacta. Ignora input inyectado propio (LLKHF_INJECTED + extra
@@ -102,3 +102,5 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T1: tray con `WPF-UI.Tray` (ícono "Z" dibujado en código, hay que reemplazarlo por un .ico en T13). Mica con `Window` + `WindowChrome` + DWM, sin `FluentWindow`. Ventana ubicada en píxeles físicos según el DPI del monitor destino. `Microsoft.Extensions.DependencyInjection` fijado en 10.*.
 - T1: medición en reposo de 7,6 MB de working set y 67 MB de private bytes. Cumple, pero con poco margen en private bytes: lo vigilo en cada tarea.
 - T1: se agregó una guarda de 300 ms en `Toggle()` para que el clic en el tray no cierre y reabra la ventana.
+- T2: el callback del hook es `[UnmanagedCallersOnly]` estático (CsWin32 genera HOOKPROC como puntero), con una única instancia activa. `Foreground` se renombró a `ForegroundWindow` porque chocaba con `Window.Foreground`. Agregué detección de Win-up perdido (Win+L): si pasan más de 1,5 s sin eventos de Win, el siguiente Win-down arranca un gesto limpio.
+- T2, pendiente de verificar en vivo: Win+E, Win+D, Win+Shift+S, Win+Tab y RWin (cubiertos por tests unitarios, no probados en vivo).

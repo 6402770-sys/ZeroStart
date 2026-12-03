@@ -9,7 +9,8 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 
 ## Estado
 - [x] T1 scaffold (commit "T1: scaffold"). Build y test en verde. En reposo: 7,6 MB de working set y 67 MB de private bytes.
-- Siguiente: T2 (hook y tecla Win, careful). Después T4 (motor de búsqueda, careful) y luego T3 (UI).
+- [x] T2 hook + tecla Win (commit "T2"). Verificado en vivo: toque de Win, Win+R, Alt+Space. 18 tests de input.
+- En curso: T4 (motor de búsqueda, worker careful). Siguiente: revisar T4 y lanzar T3 (UI).
 
 ## Notas para T2
 - `LauncherWindow.Toggle()` existe. Mostrar la ventana desde el hook requiere robar el foreground (restricciones de SetForegroundWindow): usar el truco de input sintético propio o `AllowSetForegroundWindow` + `SetForegroundWindow` desde el proceso que recibió el último input.

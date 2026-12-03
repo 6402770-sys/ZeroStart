@@ -32,10 +32,18 @@ public partial class LauncherWindow : Window
         else if (Environment.TickCount64 - _lastAutoHideTicks > 300) ShowLauncher();
     }
 
+    /// <summary>Solo muestra (no alterna): lo usa la segunda instancia vía pipe.</summary>
+    public void ShowFromPipe()
+    {
+        if (IsVisible) ForegroundWindow.ForceForeground(_hwnd);
+        else ShowLauncher();
+    }
+
     private void ShowLauncher()
     {
         WindowPlacement.PlaceBottomCenterOnCursorMonitor(_hwnd, Width, Height, BottomMarginDip);
         Show();
+        ForegroundWindow.ForceForeground(_hwnd);
         Activate();
         SearchBox.Focus();
         SearchBox.SelectAll();

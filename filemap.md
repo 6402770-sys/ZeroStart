@@ -23,3 +23,11 @@ src/ZeroStart.App/TrimService.cs — a los 30 s oculto: GC compactante + trim de
 src/ZeroStart.App/runtimeconfig.template.json — System.GC.ConserveMemory=7
 src/ZeroStart.App/app.manifest — DPI PerMonitorV2
 tests/ZeroStart.Core.Tests/ — tests xUnit + FluentAssertions 7 de Core
+src/ZeroStart.Core/Input/WinTapStateMachine.cs — lógica pura del toque solitario de Win (cuándo inyectar la máscara y abrir)
+src/ZeroStart.Core/Input/Hotkey.cs — Hotkey + HotkeyModifiers (valores = MOD_*)
+src/ZeroStart.Core/Input/KeyboardOptions.cs — opciones de teclado (WinKeyEnabled, atajo alternativo)
+src/ZeroStart.Platform/Input/HookThread.cs — hilo dedicado con message loop para el hook y los hotkeys
+src/ZeroStart.Platform/Input/KeyboardHook.cs — WH_KEYBOARD_LL: detecta el toque de Win, inyecta VK 0xE8 marcado
+src/ZeroStart.Platform/Input/GlobalHotkeyService.cs — RegisterHotKey por id con callback (reutilizable para ventanas)
+src/ZeroStart.Platform/Windowing/ForegroundWindow.cs — ForceForeground con fallback AttachThreadInput
+tests/ZeroStart.Core.Tests/Input/ — tests de WinTapStateMachine
