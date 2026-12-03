@@ -12,8 +12,9 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 MVP completo, T1 a T13 (scaffold, hook de Win, UI, motor, apps, calculadora, comandos/web, archivos, portapapeles, ventanas, snippets, configuración, arranque/onboarding/ícono/README) más el arreglo del fuzzy, F1 (arreglos de la prueba manual) y F2 (atajos y prefijos configurables). 643 tests en verde, Release sin warnings, exe único publicado. Métricas medidas en README y PLAN (todas dentro del presupuesto).
 
 ## Próximo paso
-- F3 rediseño aprobado (ver PLAN § Post-MVP), en curso.
-
+- F3a (en curso, worker savvy-careful, sin commit): fondo Acrílico/Mica/Sólido (`Backdrop`, Sólido = SoftwareOnly), toggle `Animations` con helper `Motion`, paleta de categorías y launcher nueva según el mockup aprobado: chips de prefijos, saludo con fecha y hora, sugeridos para anclar, recientes con apps y archivos (`%APPDATA%\Microsoft\Windows\Recent`), categorías como tarjetas de color y animaciones. El brief completo está en PLAN § Post-MVP F3; si se corta la sesión, revisar `git status`, compilar, correr los tests y mirar las capturas `f3a-*.png` del scratchpad antes de commitear.
+- Después: F3b, la configuración y el onboarding con el mismo lenguaje visual. Encabezado de página con ícono tintado de la paleta; Apariencia con vista previa en vivo, tiles de tema, selector Acrílico/Mica/Sólido (avisa que la GPU suma ~30 MB y ofrece "Reiniciar ahora" si cambia el render) y toggle de animaciones; transición entre páginas. Onboarding con backdrop.
+- Medir RAM y apertura en los 3 modos de fondo y anotarlo en README y PLAN.
 ## Sin probar en vivo
 - Salir desde el tray (solo se revisó el código), grabación de teclas del HotkeyBox, arrastre de apps entre categorías, Reindexar, hotkeys de ventanas, "siguiente monitor" (hay un solo monitor), Ctrl+V del portapapeles hacia otra app, AltGr, teclas muertas y CapsLock del expander, apps excluidas, ícono del tray a simple vista.
 - Win+E, Win+D, Win+Shift+S, Win+Tab y RWin en vivo (pendiente desde T2).
