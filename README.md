@@ -27,7 +27,7 @@ Windows 11 23H2 o posterior (x64). El ejecutable publicado es autocontenido: no 
 dotnet publish src/ZeroStart.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 ```
 
-Queda en `src\ZeroStart.App\bin\Release\net10.0-windows10.0.22621.0\win-x64\publish\`. Es un único `ZeroStart.App.exe` (los `.pdb` son opcionales): copialo donde quieras y ejecutalo. En el primer arranque extrae sus DLL nativas a una caché de .NET en %TEMP%. En el primer arranque aparece una pantalla de bienvenida donde elegís si usar la tecla Windows y si iniciar con Windows.
+Queda en `src\ZeroStart.App\bin\Release\net10.0-windows10.0.22621.0\win-x64\publish\`. Es un único `ZeroStart.App.exe` (los `.pdb` son opcionales): copialo donde quieras y ejecutalo. La primera vez extrae sus DLL nativas a una caché de .NET en %TEMP% y aparece una pantalla de bienvenida donde elegís si usar la tecla Windows y si iniciar con Windows.
 
 Para desarrollar: `dotnet build ZeroStart.sln`, `dotnet test ZeroStart.sln` y `dotnet run --project src/ZeroStart.App`. Las compilaciones Debug nunca tocan el registro de Windows.
 
