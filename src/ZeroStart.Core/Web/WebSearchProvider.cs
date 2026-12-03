@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
@@ -12,12 +13,14 @@ public sealed class WebSearchProvider : ISearchProvider
 
     private readonly SettingsStore _settings;
     private readonly IClipboardWriter _clipboard;
+    private readonly ShortcutMap _map;
     private readonly Action<ProcessStartInfo> _start;
 
-    public WebSearchProvider(SettingsStore settings, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null)
+    public WebSearchProvider(SettingsStore settings, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null, ShortcutMap? map = null)
     {
         _settings = settings;
         _clipboard = clipboard;
+        _map = map ?? ShortcutMap.Default;
         _start = startProcess ?? (psi => Process.Start(psi)?.Dispose());
     }
 
@@ -40,7 +43,7 @@ public sealed class WebSearchProvider : ISearchProvider
         if (engine is null || url is null) return ValueTask.FromResult<IReadOnlyList<SearchResult>>([]);
 
         var result = WebResults.Create("web:" + engine.Name + ":" + text, $"Buscar «{text}» en {engine.Name}",
-            WebUrl.Host(url), SectionName, 0.3, url, _clipboard, _start);
+            WebUrl.Host(url), SectionName, 0.3, url, _clipboard, _start, _map);
         return ValueTask.FromResult<IReadOnlyList<SearchResult>>([result]);
     }
 }
@@ -50,11 +53,11 @@ internal static class WebResults
     public const string Glyph = "\uE774";
 
     public static SearchResult Create(string id, string title, string subtitle, string section, double score, string url,
-        IClipboardWriter clipboard, Action<ProcessStartInfo> start) =>
+        IClipboardWriter clipboard, Action<ProcessStartInfo> start, ShortcutMap map) =>
         new(id, title, subtitle, IconRef.FromGlyph(Glyph), section, score,
         [
             new ResultAction("Abrir en el navegador", new Shortcut(false, false, false, "Enter"),
                 _ => { start(new ProcessStartInfo(url) { UseShellExecute = true }); return Task.CompletedTask; }),
-            new ResultAction("Copiar URL", new Shortcut(true, true, false, "C"), _ => clipboard.SetTextAsync(url)),
+            new ResultAction("Copiar URL", map.For(ShortcutIds.CopyExtra), _ => clipboard.SetTextAsync(url)),
         ]);
 }

@@ -5,6 +5,7 @@ using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Commands;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Snippets;
 using ZeroStart.Platform.Identity;
 
@@ -27,6 +28,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     private readonly IPowerCommands _power;
     private readonly IAppLauncher _launcher;
     private readonly ISettingsLauncher _settingsLauncher;
+    private readonly ShortcutMap _map;
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
     private CancellationTokenSource? _searchCts;
     private bool _shown;
@@ -35,9 +37,11 @@ public sealed partial class LauncherViewModel : ObservableObject
     private IReadOnlyList<ActionVm> _panelAll = [];
 
     public LauncherViewModel(BackendLoader backend, IAppCatalog catalog, SettingsStore settings,
-        IPowerCommands power, IAppLauncher launcher, ISettingsLauncher settingsLauncher)
+        IPowerCommands power, IAppLauncher launcher, ISettingsLauncher settingsLauncher, ShortcutMap map)
     {
         _settingsLauncher = settingsLauncher;
+        _map = map;
+        _map.Changed += () => _ui?.Post(_ => { OnPropertyChanged(nameof(HintsText)); OnPropertyChanged(nameof(ActionsChip)); PrefixChip = _map.ChipFor(Text); }, null);
         _backend = backend;
         _catalog = catalog;
         _settings = settings;
@@ -110,9 +114,15 @@ public sealed partial class LauncherViewModel : ObservableObject
     public bool IsPanelOpen => PanelMode != PanelMode.None;
     public bool PanelShowFilter => PanelMode == PanelMode.Actions;
     public string PanelTitle => PanelMode == PanelMode.Power ? "Energía" : "Acciones";
+    /// <summary>Chip del atajo del panel de acciones (el efectivo, p. ej. "Ctrl K").</summary>
+    public string ActionsChip => ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherActions)) ?? "";
     public string HintsText => IsResultsMode
-        ? "↑↓ Mover  ·  ↵ Abrir  ·  Ctrl K Acciones  ·  Esc Limpiar"
-        : "↵ Abrir  ·  Ctrl K Acciones";
+        ? $"↑↓ Mover  ·  ↵ Abrir  ·  {ActionsChip} Acciones  ·  Esc Limpiar"
+        : $"↵ Abrir  ·  {ActionsChip} Acciones";
+
+    /// <summary>¿La tecla/modificadores coinciden con el atajo efectivo <paramref name="id"/>?</summary>
+    public bool IsShortcut(string id, Key key, ModifierKeys mods) =>
+        ActionVm.TryConvert(_map.For(id), out var k, out var m) && k == key && m == mods;
 
     /// <summary>Hay que ocultar la ventana (acción ejecutada).</summary>
     public event Action? HideRequested;
@@ -173,7 +183,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     partial void OnTextChanged(string value)
     {
         CancelConfirm();
-        PrefixChip = PrefixFor(value);
+        PrefixChip = _map.ChipFor(value);
         IsResultsMode = value.Length > 0;
         _searchCts?.Cancel();
         if (value.Length == 0)
@@ -186,18 +196,6 @@ public sealed partial class LauncherViewModel : ObservableObject
         if (ActiveZone != HomeZone.Search) SetZone(HomeZone.Search);
         var cts = _searchCts = new CancellationTokenSource();
         _ = SearchAsync(value, cts.Token);
-    }
-
-    private static string? PrefixFor(string t)
-    {
-        var s = t.AsSpan().TrimStart();
-        if (s.StartsWith(SearchPrefixes.Clipboard, StringComparison.OrdinalIgnoreCase)) return "Portapapeles";
-        if (s.StartsWith(SearchPrefixes.Windows, StringComparison.OrdinalIgnoreCase)) return "Ventanas";
-        if (s.StartsWith(SearchPrefixes.Files, StringComparison.Ordinal)) return "Archivos";
-        if (s.StartsWith(SearchPrefixes.Commands, StringComparison.Ordinal)) return "Comandos";
-        if (s.StartsWith(SearchPrefixes.Calculator, StringComparison.Ordinal)) return "Calculadora";
-        if (s.StartsWith(SearchPrefixes.Snippets, StringComparison.Ordinal)) return "Snippets";
-        return null;
     }
 
     private async Task SearchAsync(string text, CancellationToken ct)
@@ -254,7 +252,7 @@ public sealed partial class LauncherViewModel : ObservableObject
         for (int i = 0; i < r.Actions.Count; i++)
         {
             var a = r.Actions[i];
-            string? chip = i == 0 ? "↵" : ActionVm.FormatShortcut(a.Shortcut) ?? (i == 1 ? "Ctrl ↵" : null);
+            string? chip = i == 0 ? "↵" : ActionVm.FormatShortcut(a.Shortcut) ?? (i == 1 ? ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherSecondary)) : null);
             list.Add(new ActionVm(r.Id, r.Section, a.Title, chip, a.Execute, a.Destructive, false, a.Shortcut));
         }
         if (r.Id.StartsWith("app:", StringComparison.Ordinal))
@@ -263,8 +261,8 @@ public sealed partial class LauncherViewModel : ObservableObject
             bool isPinned = pinned.Contains(r.Id);
             if (isPinned || pinned.Count < MaxPinned)
                 // Única fuente de Anclar/Desanclar (el provider de apps no lo agrega: también aplica a la vista Inicio).
-                list.Add(new ActionVm(null, null, isPinned ? "Desanclar" : "Anclar", "Ctrl P",
-                    _ => { TogglePin(r.Id); return Task.CompletedTask; }, false, true, new Shortcut(true, false, false, "P")));
+                list.Add(new ActionVm(null, null, isPinned ? "Desanclar" : "Anclar", ActionVm.FormatShortcut(_map.For(ShortcutIds.ItemPin)),
+                    _ => { TogglePin(r.Id); return Task.CompletedTask; }, false, true, _map.For(ShortcutIds.ItemPin)));
         }
         return list;
     }
@@ -518,7 +516,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     // --- Activación y acciones ---------------------------------------------------------------------------------
 
     private SearchResult MakeAppResult(AppEntry app) => new(app.Id, app.Name, app.Category, app.Icon, "Apps", 1.0,
-        AppsProvider.BuildActions(app, _launcher, _settingsLauncher));
+        AppsProvider.BuildActions(app, _launcher, _settingsLauncher, _map));
 
     /// <summary>Enter (secondary=false) o Ctrl+Enter (secondary=true).</summary>
     public void ActivateSelected(bool secondary)

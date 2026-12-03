@@ -6,7 +6,7 @@ public sealed class SearchEngine : ISearchEngine
     private const double BestMatchThreshold = 0.75;
 
     private readonly ISearchProvider[] _providers;
-    private readonly string[] _prefixes;
+    private volatile string[] _prefixes;
     private readonly FrecencyStore _frecency;
     private readonly Action<string, Exception>? _log;
 
@@ -14,17 +14,22 @@ public sealed class SearchEngine : ISearchEngine
     public Action<string, double>? ProviderTiming { get; init; }
 
     /// <param name="log">Recibe (providerId, excepción) cuando un provider falla; el resto de la búsqueda sigue.</param>
-    public SearchEngine(IEnumerable<ISearchProvider> providers, FrecencyStore frecency, Action<string, Exception>? log = null)
+    public SearchEngine(IEnumerable<ISearchProvider> providers, FrecencyStore frecency, Action<string, Exception>? log = null,
+        ZeroStart.Core.Shortcuts.ShortcutMap? shortcuts = null)
     {
         _providers = providers.ToArray();
         _frecency = frecency;
         _log = log;
-        _prefixes = _providers.SelectMany(p => p.Prefixes)
-            .Where(p => p.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(p => p.Length)
-            .ToArray();
+        _prefixes = BuildPrefixes();
+        // Los providers leen sus prefijos del mismo ShortcutMap: al cambiar, se reconstruye la lista (sin polling).
+        if (shortcuts is not null) shortcuts.Changed += () => _prefixes = BuildPrefixes();
     }
+
+    private string[] BuildPrefixes() => _providers.SelectMany(p => p.Prefixes)
+        .Where(p => p.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderByDescending(p => p.Length)
+        .ToArray();
 
     public async Task<SearchResults> SearchAsync(string text, CancellationToken ct)
     {

@@ -1,5 +1,6 @@
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Shortcuts;
 
 namespace ZeroStart.Core.Apps;
 
@@ -23,11 +24,13 @@ public sealed class AppsProvider : ISearchProvider
     private readonly IAppLauncher _launcher;
     private readonly SettingsStore? _settings;
     private readonly ISettingsLauncher? _settingsLauncher;
+    private readonly ShortcutMap _map;
 
     public AppsProvider(IAppCatalog catalog, IAppLauncher launcher, SettingsStore? settings = null,
-        ISettingsLauncher? settingsLauncher = null)
+        ISettingsLauncher? settingsLauncher = null, ShortcutMap? map = null)
     {
         _settingsLauncher = settingsLauncher;
+        _map = map ?? ShortcutMap.Default;
         _catalog = catalog;
         _launcher = launcher;
         _settings = settings;
@@ -68,7 +71,7 @@ public sealed class AppsProvider : ISearchProvider
             var (app, score) = hits[i];
             string category = overrides is not null && overrides.TryGetValue(app.Id, out var c) && !string.IsNullOrWhiteSpace(c)
                 ? c : app.Category;
-            list.Add(new SearchResult(app.Id, app.Name, category, app.Icon, SectionName, score, BuildActions(app, _launcher, _settingsLauncher)));
+            list.Add(new SearchResult(app.Id, app.Name, category, app.Icon, SectionName, score, BuildActions(app, _launcher, _settingsLauncher, _map)));
         }
         return new(list);
     }
@@ -79,21 +82,22 @@ public sealed class AppsProvider : ISearchProvider
     /// Con <paramref name="settingsLauncher"/> suma "Mover a categoría…" (Ctrl+M): abre la configuración con la app seleccionada.
     /// </summary>
     public static IReadOnlyList<ResultAction> BuildActions(AppEntry app, IAppLauncher launcher,
-        ISettingsLauncher? settingsLauncher = null)
+        ISettingsLauncher? settingsLauncher = null, ShortcutMap? map = null)
     {
+        map ??= ShortcutMap.Default;
         var actions = new List<ResultAction>(4)
         {
             new("Abrir", null, _ => launcher.LaunchAsync(app)),
         };
         if (app.HasTargetFile)
         {
-            actions.Add(new("Ejecutar como administrador", new Shortcut(true, true, false, "Enter"),
+            actions.Add(new("Ejecutar como administrador", map.For(ShortcutIds.AppRunAsAdmin),
                 _ => launcher.LaunchAsync(app, runAsAdmin: true)));
-            actions.Add(new("Abrir ubicación del archivo", new Shortcut(true, false, false, "O"),
+            actions.Add(new("Abrir ubicación del archivo", map.For(ShortcutIds.AppOpenLocation),
                 _ => launcher.OpenLocationAsync(app)));
         }
         if (settingsLauncher is not null)
-            actions.Add(new("Mover a categoría…", new Shortcut(true, false, false, "M"),
+            actions.Add(new("Mover a categoría…", map.For(ShortcutIds.AppMoveCategory),
                 _ => { settingsLauncher.Open(SettingsPage.Apps, app.Id); return Task.CompletedTask; }));
         // Destructive: en MSIX queda segunda (Ctrl+Enter), así pide confirmación en vez de ejecutarse directo.
         actions.Add(new("Desinstalar", null, _ => launcher.UninstallAsync(app), Destructive: true));

@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using ZeroStart.Core.Shortcuts;
 using ZeroStart.App.ViewModels;
 using ZeroStart.Core.Search;
 using ZeroStart.Platform.Windowing;
@@ -228,19 +229,37 @@ public partial class LauncherWindow : Window
 
         if (_vm.IsPanelOpen)
         {
+            if (_vm.IsShortcut(ShortcutIds.LauncherActions, key, mods))
+            {
+                _vm.ClosePanel();
+                e.Handled = true;
+                return;
+            }
             switch (key)
             {
                 case Key.Escape: _vm.ClosePanel(); break;
                 case Key.Down: _vm.MovePanel(1); break;
                 case Key.Up: _vm.MovePanel(-1); break;
                 case Key.Enter: _vm.RunPanelSelected(); break;
-                case Key.K when ctrl: _vm.ClosePanel(); break;
                 default:
                     // El menú de energía no tiene filtro: no dejar pasar texto a la búsqueda.
                     if (_vm.PanelMode == PanelMode.Power && key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftShift
                             or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)) break;
                     return;
             }
+            e.Handled = true;
+            return;
+        }
+
+        if (_vm.IsShortcut(ShortcutIds.LauncherActions, key, mods))
+        {
+            _vm.TogglePanel();
+            e.Handled = true;
+            return;
+        }
+        if (_vm.IsShortcut(ShortcutIds.LauncherSettings, key, mods))
+        {
+            _vm.RequestSettings();
             e.Handled = true;
             return;
         }
@@ -263,12 +282,8 @@ public partial class LauncherWindow : Window
                 if (!_vm.TryRunShortcut(key, mods))
                 {
                     if (mods == ModifierKeys.None) _vm.ActivateSelected(false);
-                    else if (ctrl) _vm.ActivateSelected(true);
+                    else if (_vm.IsShortcut(ShortcutIds.LauncherSecondary, key, mods)) _vm.ActivateSelected(true);
                 }
-                e.Handled = true;
-                return;
-            case Key.K when ctrl:
-                _vm.TogglePanel();
                 e.Handled = true;
                 return;
             case Key.Back when mods == ModifierKeys.None && _vm.Text.Length == 0 && _vm.IsCategoryView:
@@ -284,6 +299,7 @@ public partial class LauncherWindow : Window
             return;
         }
         if (mods != ModifierKeys.None && _vm.TryRunShortcut(key, mods)) e.Handled = true;
+        else if (_vm.IsShortcut(ShortcutIds.LauncherSecondary, key, mods)) { _vm.ActivateSelected(true); e.Handled = true; }
     }
 
     private static int? PinnedIndex(Key key) => key switch

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ZeroStart.Core.Search;
+using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Storage;
 
 namespace ZeroStart.App;
@@ -19,7 +20,7 @@ public sealed class BackendLoader
             var frecency = new FrecencyStore(sp.GetRequiredService<Database>(),
                 onError: ex => System.Diagnostics.Debug.WriteLine("Frecency: " + ex));
             var engine = new SearchEngine(sp.GetServices<ISearchProvider>(), frecency,
-                (p, ex) => System.Diagnostics.Debug.WriteLine($"Provider {p}: {ex}"))
+                (p, ex) => System.Diagnostics.Debug.WriteLine($"Provider {p}: {ex}"), sp.GetRequiredService<ShortcutMap>())
             {
                 ProviderTiming = PerfLog.Enabled ? (id, ms) => { if (ms >= 5) PerfLog.Write($"  provider {id} {ms:F1} ms"); } : null,
             };

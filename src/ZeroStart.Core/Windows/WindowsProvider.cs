@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Search;
 
 namespace ZeroStart.Core.Windows;
@@ -16,7 +17,7 @@ public sealed class WindowsProvider : ISearchProvider
     public const string FallbackGlyph = "";
 
     private const float GlobalMinScore = 0.5f;
-    private static readonly IReadOnlyList<string> PrefixList = [SearchPrefixes.Windows];
+    private readonly ShortcutMap _map;
 
     private sealed record Entry(WindowInfo Info, PreparedText Prepared);
 
@@ -29,14 +30,15 @@ public sealed class WindowsProvider : ISearchProvider
 
     /// <param name="windows">Servicio nativo de ventanas.</param>
     /// <param name="nowMs">Reloj monotónico en ms. Null = Environment.TickCount64; inyectable para tests.</param>
-    public WindowsProvider(IWindowService windows, Func<long>? nowMs = null)
+    public WindowsProvider(IWindowService windows, Func<long>? nowMs = null, ShortcutMap? map = null)
     {
         _windows = windows;
+        _map = map ?? ShortcutMap.Default;
         _nowMs = nowMs ?? (() => Environment.TickCount64);
     }
 
     public string Id => "windows";
-    public IReadOnlyList<string> Prefixes => PrefixList;
+    public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixWindows);
     public bool ParticipatesInGlobalSearch => true;
     public double Weight => 0.85;
     public int MaxResults => GlobalResults;
@@ -102,9 +104,9 @@ public sealed class WindowsProvider : ISearchProvider
             [
                 new ResultAction("Cambiar a ventana", new Shortcut(false, false, false, "Enter"),
                     _ => Task.Run(() => _windows.Activate(h))),
-                new ResultAction("Maximizar", new Shortcut(true, false, false, "Enter"),
+                new ResultAction("Maximizar", _map.For(ShortcutIds.LauncherSecondary),
                     _ => Task.Run(() => { _windows.Activate(h); _windows.Maximize(h); })),
-                new ResultAction("Cerrar ventana", new Shortcut(true, false, false, "W"),
+                new ResultAction("Cerrar ventana", _map.For(ShortcutIds.WindowClose),
                     _ => Task.Run(() => { _windows.Close(h); Invalidate(); })),
             ]);
     }

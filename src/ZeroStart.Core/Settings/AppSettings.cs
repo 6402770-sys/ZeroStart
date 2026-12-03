@@ -26,6 +26,14 @@ public sealed record AppSettings
     public SnippetOptions SnippetOptions { get; set; } = new();
     public ClipboardSettings Clipboard { get; set; } = new();
     public WindowsSettings Windows { get; set; } = new();
+    public ShortcutSettings Shortcuts { get; set; } = new();
+}
+
+/// <summary>Overrides del usuario: id de prefijo → texto ("p ") e id de acción → "Ctrl+Shift+K". Vacío = defaults (ver ShortcutCatalog).</summary>
+public sealed record ShortcutSettings
+{
+    public IReadOnlyDictionary<string, string> Prefixes { get; set; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> Actions { get; set; } = new Dictionary<string, string>();
 }
 
 public sealed record GeneralSettings

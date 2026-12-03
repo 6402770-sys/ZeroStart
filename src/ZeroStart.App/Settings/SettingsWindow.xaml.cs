@@ -73,7 +73,7 @@ public partial class SettingsWindow : FluentWindow
             nameof(SnippetsPage) => new SnippetsPage(ctx, host),
             nameof(WebPage) => new WebPage(ctx, host),
             nameof(WindowsPage) => new WindowsPage(ctx),
-            nameof(ShortcutsPage) => new ShortcutsPage(),
+            nameof(ShortcutsPage) => new ShortcutsPage(ctx, host),
             nameof(AppearancePage) => new AppearancePage(ctx),
             nameof(AboutPage) => new AboutPage(),
             _ => null,

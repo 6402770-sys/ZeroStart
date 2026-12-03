@@ -4,6 +4,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Wpf.Ui.Controls;
 using ZeroStart.Core.Input;
+using ZeroStart.Core.Search;
+using ZeroStart.Core.Shortcuts;
 using Button = Wpf.Ui.Controls.Button;
 using TextBlock = System.Windows.Controls.TextBlock;
 
@@ -46,6 +48,9 @@ public sealed class HotkeyBox : UserControl
 
     public string? Hotkey { get => (string?)GetValue(HotkeyProperty); set => SetValue(HotkeyProperty, value); }
     public IHotkeySuspender? Suspender { get; set; }
+
+    /// <summary>Modo atajo de acción del launcher: acepta Enter, Backspace, coma…, no usa el botón de quitar y no admite Win.</summary>
+    public bool ActionMode { get; set; }
 
     public HotkeyBox()
     {
@@ -105,7 +110,22 @@ public sealed class HotkeyBox : UserControl
             or Key.LWin or Key.RWin or Key.None or Key.DeadCharProcessed) return;
         var mods = Keyboard.Modifiers;
         if (key == Key.Escape && mods == ModifierKeys.None) { Keyboard.ClearFocus(); StopRecording(); return; }
-        if (key is Key.Back or Key.Delete && mods == ModifierKeys.None) { Commit(null); return; }
+        if (!ActionMode && key is Key.Back or Key.Delete && mods == ModifierKeys.None) { Commit(null); return; }
+
+        if (ActionMode)
+        {
+            if ((mods & ModifierKeys.Windows) != 0) { Show("Win no se admite en los atajos del launcher"); return; }
+            if ((mods & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift)) == 0)
+            { Show("Usá al menos Ctrl, Alt o Shift"); return; }
+            if (ActionKeyName(key) is not { } name) { Show("Esa tecla no se admite en un atajo"); return; }
+            string atext = ShortcutText.Format(new Shortcut((mods & ModifierKeys.Control) != 0, (mods & ModifierKeys.Shift) != 0,
+                (mods & ModifierKeys.Alt) != 0, name));
+            var aargs = new HotkeyValidatingEventArgs(atext);
+            Validating?.Invoke(this, aargs);
+            if (aargs.Error is not null) { Show(aargs.Error); return; }
+            Commit(atext);
+            return;
+        }
 
         var m = HotkeyModifiers.None;
         if ((mods & ModifierKeys.Control) != 0) m |= HotkeyModifiers.Control;
@@ -124,6 +144,21 @@ public sealed class HotkeyBox : UserControl
         Commit(text);
     }
 
+    /// <summary>Nombre canónico (ShortcutText) de una tecla de WPF o null si no se admite.</summary>
+    private static string? ActionKeyName(Key key)
+    {
+        if (key is >= Key.A and <= Key.Z) return key.ToString();
+        if (key is >= Key.D0 and <= Key.D9) return ((char)('0' + (key - Key.D0))).ToString();
+        if (key is >= Key.F1 and <= Key.F24) return "F" + (key - Key.F1 + 1);
+        return key switch
+        {
+            Key.Return => "Enter", Key.Space => "Space", Key.Back => "Backspace", Key.Delete => "Delete",
+            Key.Insert => "Insert", Key.Home => "Home", Key.End => "End", Key.PageUp => "PageUp", Key.PageDown => "PageDown",
+            Key.OemComma => "OemComma", Key.OemPeriod => "OemPeriod", Key.OemMinus => "OemMinus", Key.OemPlus => "OemPlus",
+            _ => null,
+        };
+    }
+
     private void Show(string message)
     {
         _message = message;
@@ -140,7 +175,7 @@ public sealed class HotkeyBox : UserControl
 
     private void Render()
     {
-        _clear.Visibility = !_recording && !string.IsNullOrEmpty(Hotkey) ? Visibility.Visible : Visibility.Collapsed;
+        _clear.Visibility = !ActionMode && !_recording && !string.IsNullOrEmpty(Hotkey) ? Visibility.Visible : Visibility.Collapsed;
         _box.SetResourceReference(Border.BorderBrushProperty, _recording ? "AccentFillColorDefaultBrush" : "ControlStrokeColorDefaultBrush");
         _box.SetResourceReference(Border.BackgroundProperty, _recording ? "ControlFillColorInputActiveBrush" : "ControlFillColorDefaultBrush");
         _box.BorderThickness = new Thickness(_recording ? 2 : 1);
@@ -162,7 +197,7 @@ public sealed class HotkeyBox : UserControl
             {
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 2, 6, 2),
                 Margin = new Thickness(0, 0, 4, 0),
-                Child = new TextBlock { Text = part, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = ActionMode ? ShortcutText.DisplayKey(part) : part, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
             };
             chip.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDefaultBrush");
             ((TextBlock)chip.Child).SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");

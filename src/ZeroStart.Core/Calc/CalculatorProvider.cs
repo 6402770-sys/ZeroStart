@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using System.Globalization;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
@@ -13,21 +14,22 @@ public sealed class CalculatorProvider : ISearchProvider
     public const string ResultId = "calc:result";
     public const string CalculatorGlyph = "";
 
-    private static readonly IReadOnlyList<string> PrefixList = [SearchPrefixes.Calculator];
+    private readonly ShortcutMap _map;
 
     private readonly IClipboardWriter _clipboard;
     private readonly Func<CultureInfo> _culture;
 
     /// <param name="clipboard">Destino de las acciones de copiar.</param>
     /// <param name="culture">Cultura de salida; null = <see cref="CultureInfo.CurrentCulture"/> al momento de consultar.</param>
-    public CalculatorProvider(IClipboardWriter clipboard, Func<CultureInfo>? culture = null)
+    public CalculatorProvider(IClipboardWriter clipboard, Func<CultureInfo>? culture = null, ShortcutMap? map = null)
     {
         _clipboard = clipboard;
         _culture = culture ?? (() => CultureInfo.CurrentCulture);
+        _map = map ?? ShortcutMap.Default;
     }
 
     public string Id => "calc";
-    public IReadOnlyList<string> Prefixes => PrefixList;
+    public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixCalculator);
     public bool ParticipatesInGlobalSearch => true;
     public double Weight => 1.0;
     public int MaxResults => 1;
@@ -52,7 +54,7 @@ public sealed class CalculatorProvider : ISearchProvider
                 1.0,
                 [
                     new ResultAction("Copiar resultado", new Shortcut(false, false, false, "Enter"), _ => _clipboard.SetTextAsync(title)),
-                    new ResultAction("Copiar expresión", new Shortcut(true, true, false, "C"), _ => _clipboard.SetTextAsync(expression)),
+                    new ResultAction("Copiar expresión", _map.For(ShortcutIds.CopyExtra), _ => _clipboard.SetTextAsync(expression)),
                 ]);
             return new ValueTask<IReadOnlyList<SearchResult>>([result]);
         }

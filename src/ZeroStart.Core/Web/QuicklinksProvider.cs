@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
@@ -13,12 +14,14 @@ public sealed class QuicklinksProvider : ISearchProvider
 
     private readonly SettingsStore _settings;
     private readonly IClipboardWriter _clipboard;
+    private readonly ShortcutMap _map;
     private readonly Action<ProcessStartInfo> _start;
 
-    public QuicklinksProvider(SettingsStore settings, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null)
+    public QuicklinksProvider(SettingsStore settings, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null, ShortcutMap? map = null)
     {
         _settings = settings;
         _clipboard = clipboard;
+        _map = map ?? ShortcutMap.Default;
         _start = startProcess ?? (psi => Process.Start(psi)?.Dispose());
     }
 
@@ -55,7 +58,7 @@ public sealed class QuicklinksProvider : ISearchProvider
                 string? url = WebUrl.Build(e.Template, rest);
                 if (url is null) continue;
                 string title = WebUrl.HasPlaceholder(e.Template) ? $"Buscar «{rest}» en {e.Name}" : $"Abrir {e.Name}";
-                hits.Add(WebResults.Create($"quicklink:{e.Name}:{rest}", title, WebUrl.Host(url), SectionName, 0.97, url, _clipboard, _start));
+                hits.Add(WebResults.Create($"quicklink:{e.Name}:{rest}", title, WebUrl.Host(url), SectionName, 0.97, url, _clipboard, _start, _map));
             }
             if (hits.Count > 0) return ValueTask.FromResult<IReadOnlyList<SearchResult>>(hits);
         }
@@ -71,7 +74,7 @@ public sealed class QuicklinksProvider : ISearchProvider
             if (score < MinScore) continue;
             string? url = WebUrl.BaseUrl(e.Template);
             if (url is null) continue;
-            results.Add(WebResults.Create($"quicklink:{e.Name}", e.Name, WebUrl.Host(url), SectionName, score, url, _clipboard, _start));
+            results.Add(WebResults.Create($"quicklink:{e.Name}", e.Name, WebUrl.Host(url), SectionName, score, url, _clipboard, _start, _map));
         }
         results.Sort((a, b) => b.Score.CompareTo(a.Score));
         return ValueTask.FromResult<IReadOnlyList<SearchResult>>(results);

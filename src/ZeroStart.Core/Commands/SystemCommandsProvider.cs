@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using System.Globalization;
 using ZeroStart.Core.Search;
@@ -13,7 +14,7 @@ public sealed class SystemCommandsProvider : ISearchProvider
     public const string RunDialogTarget = "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}";
 
     private const float GlobalMinScore = 0.45f;
-    private static readonly IReadOnlyList<string> PrefixList = [SearchPrefixes.Commands];
+    private readonly ShortcutMap _map;
 
     private sealed record Command(string Id, string Title, string Subtitle, string Glyph, string[] Aliases,
         string PrimaryActionTitle, Func<Task> Run, bool Destructive = false, bool NeedsHibernate = false)
@@ -30,16 +31,17 @@ public sealed class SystemCommandsProvider : ISearchProvider
     /// <param name="startProcess">Lanza procesos/URIs. Null = Process.Start con UseShellExecute.</param>
     /// <param name="windowsTerminalAvailable">Indica si existe wt.exe. Null = busca en WindowsApps.</param>
     public SystemCommandsProvider(IPowerCommands power, Action<ProcessStartInfo>? startProcess = null,
-        Func<bool>? windowsTerminalAvailable = null)
+        Func<bool>? windowsTerminalAvailable = null, ShortcutMap? map = null)
     {
         _power = power;
+        _map = map ?? ShortcutMap.Default;
         _start = startProcess ?? (psi => Process.Start(psi)?.Dispose());
         _terminalAvailable = windowsTerminalAvailable ?? DefaultTerminalAvailable;
         _commands = Build();
     }
 
     public string Id => "system";
-    public IReadOnlyList<string> Prefixes => PrefixList;
+    public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixCommands);
     public bool ParticipatesInGlobalSearch => true;
     public double Weight => 0.95;
     public int MaxResults => GlobalResults;

@@ -1,14 +1,33 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Wpf.Ui.Controls;
+using ZeroStart.Core.Settings;
+using ZeroStart.Core.Shortcuts;
+using Button = Wpf.Ui.Controls.Button;
+using TextBlock = System.Windows.Controls.TextBlock;
+using TextBox = Wpf.Ui.Controls.TextBox;
 
 namespace ZeroStart.App.Settings.Pages;
 
-/// <summary>Referencia de solo lectura de las teclas del launcher y los prefijos de búsqueda.</summary>
+/// <summary>Prefijos de búsqueda y atajos del launcher configurables, más la referencia de las teclas fijas.</summary>
 public partial class ShortcutsPage : Page
 {
     private sealed record Row(string[] Chips, string Description);
 
-    public ShortcutsPage()
+    /// <summary>Un renglón configurable: sabe volver a pintar su valor efectivo.</summary>
+    private sealed class Entry(Action refresh) { public Action Refresh { get; } = refresh; }
+
+    private readonly SettingsContext _ctx;
+    private readonly ContentDialogHost _host;
+    private readonly List<Entry> _entries = [];
+    private bool _refreshing;
+
+    public ShortcutsPage(SettingsContext ctx, ContentDialogHost host)
     {
+        _ctx = ctx;
+        _host = host;
         InitializeComponent();
         Keys.ItemsSource = new Row[]
         {
@@ -16,19 +35,161 @@ public partial class ShortcutsPage : Page
             new(["←", "→"], "Moverse en la grilla de apps"),
             new(["Tab"], "Cambiar de zona en el Inicio"),
             new(["Enter"], "Ejecutar la acción principal"),
-            new(["Ctrl", "Enter"], "Ejecutar la acción secundaria"),
-            new(["Ctrl", "K"], "Abrir el panel de acciones"),
             new(["Esc"], "Limpiar el texto o cerrar"),
+            new(["⌫"], "Volver desde una categoría (con el buscador vacío)"),
             new(["Ctrl", "1…9"], "Abrir la app anclada N"),
         };
-        Prefixes.ItemsSource = new Row[]
+        foreach (var d in ShortcutCatalog.Prefixes) PrefixPanel.Children.Add(BuildPrefix(d));
+        foreach (var d in ShortcutCatalog.Actions) ActionPanel.Children.Add(BuildAction(d));
+        Loaded += (_, _) => _ctx.Shortcuts.Changed += OnMapChanged;
+        Unloaded += (_, _) => _ctx.Shortcuts.Changed -= OnMapChanged;
+    }
+
+    private void OnMapChanged() => Dispatcher.BeginInvoke(() =>
+    {
+        _refreshing = true;
+        try { foreach (var e in _entries) e.Refresh(); }
+        finally { _refreshing = false; }
+    });
+
+    private static string Visible(string prefix) => prefix.Replace(' ', '␣');
+
+    private static Button ResetButton(string tooltip) => new()
+    {
+        Appearance = ControlAppearance.Transparent, Width = 32, Height = 32, Padding = new Thickness(0),
+        Margin = new Thickness(4, 0, 0, 0), ToolTip = tooltip, VerticalAlignment = VerticalAlignment.Center,
+        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Content = "",
+    };
+
+    private static TextBlock ErrorBlock()
+    {
+        var t = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(12, 0, 0, 6) };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
+        return t;
+    }
+
+    // --- Prefijos ----------------------------------------------------------------------------------------------
+
+    private FrameworkElement BuildPrefix(PrefixDef def)
+    {
+        var map = _ctx.Shortcuts;
+        var box = new TextBox { Width = 96, FontFamily = new FontFamily("Cascadia Mono, Consolas"), VerticalAlignment = VerticalAlignment.Center, MaxLength = 16 };
+        var visible = new TextBlock { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, MinWidth = 48, TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        visible.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        var reset = ResetButton("Restablecer");
+        var error = ErrorBlock();
+        var card = new SettingCard
         {
-            new([">"], "Comandos del sistema y de ventanas"),
-            new(["/"], "Archivos"),
-            new(["="], "Calculadora"),
-            new(["cb"], "Historial del portapapeles (cb + espacio)"),
-            new(["w"], "Ventanas abiertas (w + espacio)"),
-            new(["!"], "Snippets"),
+            Title = def.Title,
+            Description = $"{def.Description}. Por defecto: {Visible(def.Default)}",
         };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(visible);
+        row.Children.Add(box);
+        row.Children.Add(reset);
+        card.Content = row;
+
+        void Refresh()
+        {
+            string cur = map.Prefix(def.Id);
+            box.Text = cur;
+            visible.Text = Visible(cur);
+            reset.Visibility = cur == def.Default ? Visibility.Collapsed : Visibility.Visible;
+            error.Visibility = Visibility.Collapsed;
+        }
+
+        void Commit()
+        {
+            if (_refreshing) return;
+            string text = box.Text;
+            if (text == map.Prefix(def.Id)) { error.Visibility = Visibility.Collapsed; return; }
+            string? err = map.ValidatePrefix(def.Id, text);
+            if (err is not null)
+            {
+                error.Text = err;
+                error.Visibility = Visibility.Visible;
+                return;
+            }
+            error.Visibility = Visibility.Collapsed;
+            SaveOverride(prefixId: def.Id, prefixValue: text == def.Default ? null : text);
+        }
+
+        box.TextChanged += (_, _) => visible.Text = Visible(box.Text);
+        box.LostKeyboardFocus += (_, _) => Commit();
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { Commit(); e.Handled = true; }
+        };
+        reset.Click += (_, _) => SaveOverride(prefixId: def.Id, prefixValue: null);
+
+        Refresh();
+        _entries.Add(new Entry(Refresh));
+        var wrap = new StackPanel();
+        wrap.Children.Add(card);
+        wrap.Children.Add(error);
+        return wrap;
+    }
+
+    // --- Atajos de acciones ------------------------------------------------------------------------------------
+
+    private FrameworkElement BuildAction(ActionDef def)
+    {
+        var map = _ctx.Shortcuts;
+        var hk = new HotkeyBox { ActionMode = true, Suspender = _ctx.Hotkeys, VerticalAlignment = VerticalAlignment.Center };
+        var reset = ResetButton("Restablecer");
+        var card = new SettingCard { Title = def.Title };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(hk);
+        row.Children.Add(reset);
+        card.Content = row;
+
+        void Refresh()
+        {
+            string cur = map.ActionText(def.Id);
+            hk.Hotkey = cur;
+            reset.Visibility = cur == ActionDefault(def) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        hk.Validating += (_, e) => e.Error = map.ValidateAction(def.Id, e.Value);
+        hk.HotkeyCommitted += (_, value) =>
+        {
+            if (_refreshing || value is null) return;
+            SaveOverride(actionId: def.Id, actionValue: value == ActionDefault(def) ? null : value);
+        };
+        reset.Click += (_, _) => SaveOverride(actionId: def.Id, actionValue: null);
+
+        Refresh();
+        _entries.Add(new Entry(Refresh));
+        return card;
+    }
+
+    private static string ActionDefault(ActionDef def)
+    {
+        ShortcutText.TryParse(def.Default, out var s);
+        return ShortcutText.Format(s);
+    }
+
+    /// <summary>Guarda (o quita, con null) un override; el ShortcutMap se reconstruye solo con el Changed del store.</summary>
+    private void SaveOverride(string? prefixId = null, string? prefixValue = null, string? actionId = null, string? actionValue = null)
+    {
+        _ctx.Update(s =>
+        {
+            var prefixes = new Dictionary<string, string>(s.Shortcuts.Prefixes);
+            var actions = new Dictionary<string, string>(s.Shortcuts.Actions);
+            if (prefixId is not null) { if (prefixValue is null) prefixes.Remove(prefixId); else prefixes[prefixId] = prefixValue; }
+            if (actionId is not null) { if (actionValue is null) actions.Remove(actionId); else actions[actionId] = actionValue; }
+            return s with { Shortcuts = new ShortcutSettings { Prefixes = prefixes, Actions = actions } };
+        });
+        // Si el valor no cambió el store igual dispara Changed, pero el map no: repintar para quitar errores/valores sueltos.
+        OnMapChanged();
+    }
+
+    private async void ResetAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (!await EntryDialogs.ConfirmAsync(_host, "Restablecer atajos",
+                "Se van a restaurar todos los prefijos y atajos a sus valores por defecto.", "Restablecer")) return;
+        _ctx.Update(s => s with { Shortcuts = new ShortcutSettings() });
+        OnMapChanged();
     }
 }

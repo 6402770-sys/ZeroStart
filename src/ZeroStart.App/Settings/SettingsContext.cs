@@ -8,13 +8,14 @@ namespace ZeroStart.App.Settings;
 
 /// <summary>Servicios que las páginas de configuración necesitan (se pasan a mano: sin contenedor en las páginas).</summary>
 public sealed class SettingsContext(SettingsStore store, IAppCatalog catalog, FileIndexer indexer, ClipboardStore clipboard,
-    IHotkeySuspender? hotkeys)
+    IHotkeySuspender? hotkeys, ZeroStart.Core.Shortcuts.ShortcutMap shortcuts)
 {
     public SettingsStore Store { get; } = store;
     public IAppCatalog Catalog { get; } = catalog;
     public FileIndexer Indexer { get; } = indexer;
     public ClipboardStore Clipboard { get; } = clipboard;
     public IHotkeySuspender? Hotkeys { get; } = hotkeys;
+    public ZeroStart.Core.Shortcuts.ShortcutMap Shortcuts { get; } = shortcuts;
 
     /// <summary>App a seleccionar al abrir "Apps y categorías" (la consume la página).</summary>
     public string? PendingAppId { get; set; }

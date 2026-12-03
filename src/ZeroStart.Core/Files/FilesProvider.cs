@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using ZeroStart.Core.Clipboard;
@@ -25,7 +26,7 @@ public sealed class FilesProvider : ISearchProvider
 
     private const int Candidates = 200;
     private const int MinTrigramLength = 3;
-    private static readonly IReadOnlyList<string> PrefixList = [SearchPrefixes.Files];
+    private readonly ShortcutMap _map;
 
     private readonly Database _db;
     private readonly IClipboardWriter _clipboard;
@@ -35,16 +36,17 @@ public sealed class FilesProvider : ISearchProvider
     /// <param name="db">Base con la migración de archivos.</param>
     /// <param name="clipboard">Destino de "Copiar ruta".</param>
     /// <param name="startProcess">Lanza procesos (acciones). Null = Process.Start; inyectable para tests.</param>
-    public FilesProvider(Database db, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null)
+    public FilesProvider(Database db, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null, ShortcutMap? map = null)
     {
         _db = db;
+        _map = map ?? ShortcutMap.Default;
         _clipboard = clipboard;
         _start = startProcess ?? (psi => Process.Start(psi)?.Dispose());
         _profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).TrimEnd('\\');
     }
 
     public string Id => "files";
-    public IReadOnlyList<string> Prefixes => PrefixList;
+    public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixFiles);
     public bool ParticipatesInGlobalSearch => true;
     public double Weight => 0.8;
 
@@ -175,9 +177,9 @@ public sealed class FilesProvider : ISearchProvider
             [
                 new ResultAction("Abrir", new Shortcut(false, false, false, "Enter"),
                     _ => Run(Open(path))),
-                new ResultAction("Abrir ubicación", new Shortcut(true, false, false, "O"),
+                new ResultAction("Abrir ubicación", _map.For(ShortcutIds.AppOpenLocation),
                     _ => Run(ShowInExplorer(path))),
-                new ResultAction("Copiar ruta", new Shortcut(true, true, false, "C"),
+                new ResultAction("Copiar ruta", _map.For(ShortcutIds.CopyExtra),
                     _ => _clipboard.SetTextAsync(path)),
                 new ResultAction("Abrir con…", null,
                     _ => Run(OpenWith(path))),

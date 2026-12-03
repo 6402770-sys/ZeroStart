@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Search;
 
 namespace ZeroStart.Core.Clipboard;
@@ -15,21 +16,22 @@ public sealed class ClipboardProvider : ISearchProvider
     public const int MinGlobalLength = 3;
     public const int TitleMaxLength = 80;
 
-    private static readonly IReadOnlyList<string> PrefixList = [SearchPrefixes.Clipboard];
+    private readonly ShortcutMap _map;
 
     private readonly ClipboardStore _store;
     private readonly IPasteService _paste;
     private readonly Func<DateTimeOffset> _clock;
 
-    public ClipboardProvider(ClipboardStore store, IPasteService paste, Func<DateTimeOffset>? clock = null)
+    public ClipboardProvider(ClipboardStore store, IPasteService paste, Func<DateTimeOffset>? clock = null, ShortcutMap? map = null)
     {
         _store = store;
         _paste = paste;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _map = map ?? ShortcutMap.Default;
     }
 
     public string Id => "clipboard";
-    public IReadOnlyList<string> Prefixes => PrefixList;
+    public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixClipboard);
     public bool ParticipatesInGlobalSearch => true;
     public double Weight => 0.6;
     public int MaxResults => GlobalResults;
@@ -71,10 +73,10 @@ public sealed class ClipboardProvider : ISearchProvider
             score,
             [
                 new ResultAction("Pegar", new Shortcut(false, false, false, "Enter"), _ => PasteAsync(e)),
-                new ResultAction("Copiar", new Shortcut(true, false, false, "Enter"), _ => CopyAsync(e)),
-                new ResultAction(e.Pinned ? "Desfijar" : "Fijar", new Shortcut(true, true, false, "P"),
+                new ResultAction("Copiar", _map.For(ShortcutIds.LauncherSecondary), _ => CopyAsync(e)),
+                new ResultAction(e.Pinned ? "Desfijar" : "Fijar", _map.For(ShortcutIds.ClipboardPin),
                     _ => { _store.SetPinned(e.Id, !e.Pinned); return Task.CompletedTask; }),
-                new ResultAction("Eliminar", new Shortcut(true, false, false, "Backspace"),
+                new ResultAction("Eliminar", _map.For(ShortcutIds.ClipboardDelete),
                     _ => { _store.Delete(e.Id); return Task.CompletedTask; }, Destructive: true),
             ])
         {

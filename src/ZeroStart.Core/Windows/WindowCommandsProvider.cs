@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using System.Globalization;
 using ZeroStart.Core.Search;
 
@@ -14,7 +15,7 @@ public sealed class WindowCommandsProvider : ISearchProvider
     public const int PrefixedResults = 50;
 
     private const float GlobalMinScore = 0.45f;
-    private static readonly IReadOnlyList<string> PrefixList = [SearchPrefixes.Commands];
+    private readonly ShortcutMap _map;
 
     private sealed record Item(WindowCommand Command, PreparedText[] Prepared);
 
@@ -24,16 +25,17 @@ public sealed class WindowCommandsProvider : ISearchProvider
 
     /// <param name="windows">Servicio nativo de ventanas.</param>
     /// <param name="target">HWND de la ventana objetivo (0 = ninguna). En la app es PreviousWindowTracker.Hwnd.</param>
-    public WindowCommandsProvider(IWindowService windows, Func<nint> target)
+    public WindowCommandsProvider(IWindowService windows, Func<nint> target, ShortcutMap? map = null)
     {
         _windows = windows;
         _target = target;
+        _map = map ?? ShortcutMap.Default;
         _items = WindowCommandCatalog.All
             .Select(c => new Item(c, [PreparedText.Create(c.Title), .. c.Aliases.Select(PreparedText.Create)])).ToArray();
     }
 
     public string Id => "windowcmds";
-    public IReadOnlyList<string> Prefixes => PrefixList;
+    public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixCommands);
     public bool ParticipatesInGlobalSearch => true;
     public double Weight => 0.9;
     public int MaxResults => GlobalResults;

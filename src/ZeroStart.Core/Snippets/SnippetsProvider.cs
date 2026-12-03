@@ -1,3 +1,4 @@
+using ZeroStart.Core.Shortcuts;
 using System.Globalization;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
@@ -20,7 +21,7 @@ public sealed class SnippetsProvider : ISearchProvider
     public const int SubtitleTextMax = 60;
     private const float MinScore = 0.4f;
 
-    private static readonly IReadOnlyList<string> PrefixList = [SearchPrefixes.Snippets];
+    private readonly ShortcutMap _map;
 
     private readonly SettingsStore _settings;
     private readonly IPasteService _paste;
@@ -31,9 +32,10 @@ public sealed class SnippetsProvider : ISearchProvider
 
     /// <param name="clipboardText">Texto actual del portapapeles para <c>{clipboard}</c> (null/vacío si no hay).</param>
     public SnippetsProvider(SettingsStore settings, IPasteService paste, IClipboardWriter clipboard,
-        Func<string?>? clipboardText = null, Func<DateTime>? now = null, CultureInfo? culture = null)
+        Func<string?>? clipboardText = null, Func<DateTime>? now = null, CultureInfo? culture = null, ShortcutMap? map = null)
     {
         _settings = settings;
+        _map = map ?? ShortcutMap.Default;
         _paste = paste;
         _clipboard = clipboard;
         _clipboardText = clipboardText ?? (() => null);
@@ -42,7 +44,7 @@ public sealed class SnippetsProvider : ISearchProvider
     }
 
     public string Id => "snippets";
-    public IReadOnlyList<string> Prefixes => PrefixList;
+    public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixSnippets);
     public bool ParticipatesInGlobalSearch => true;
     public double Weight => 0.8;
     public int MaxResults => GlobalResults;
@@ -93,7 +95,7 @@ public sealed class SnippetsProvider : ISearchProvider
         [
             new ResultAction("Pegar", new Shortcut(false, false, false, "Enter"),
                 _ => _paste.PasteTextAsync(Expand(s), restoreOriginal: true)),
-            new ResultAction("Copiar", new Shortcut(true, false, false, "Enter"),
+            new ResultAction("Copiar", _map.For(ShortcutIds.LauncherSecondary),
                 _ => _clipboard.SetTextAsync(Expand(s))),
         ]);
 

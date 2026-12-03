@@ -115,6 +115,7 @@ src/ZeroStart.App/Settings/EntryDialogs.cs — ContentDialogs de alta/edición d
 src/ZeroStart.App/Settings/AppsViewModel.cs — VM de Apps y categorías (orden, ocultas, overrides, búsqueda)
 src/ZeroStart.App/Settings/ThemeService.cs — tema Sistema/Claro/Oscuro con ApplicationThemeManager (Sistema lee AppsUseLightTheme una vez)
 src/ZeroStart.App/Settings/Pages/*.xaml(.cs) — General, Apps, Archivos, Portapapeles, Snippets, Web, Ventanas, Atajos, Apariencia, Acerca de
+src/ZeroStart.App/Settings/Pages/ShortcutsPage.xaml(.cs) — prefijos (TextBox) y atajos (HotkeyBox en ActionMode) configurables, restablecer por fila/todo, teclas fijas de solo lectura
 src/ZeroStart.Core/Startup/StartupEntry.cs — lógica pura del valor Run "ZeroStart" (comando con --background; Decide → None/Write/Delete)
 src/ZeroStart.Platform/Startup/RunKey.cs — aplica StartupEntry sobre HKCU\...\Run (Registry de la BCL)
 src/ZeroStart.App/Assets/zerostart.ico — ícono de la app (16–256 px): ApplicationIcon, tray y ventanas (Resource embebido)
@@ -125,3 +126,8 @@ tests/ZeroStart.Core.Tests/Startup/StartupEntryTests.cs — tests de la decisió
 README.md — qué es, instalación, uso, datos, privacidad, desinstalar y métricas medidas
 src/ZeroStart.Core/Search/GlyphText.cs — Resolve: "E70B" (4 dígitos hex) → carácter; lo usa IconView para tolerar glifos como hex
 tests/ZeroStart.Core.Tests/Search/GlyphTextTests.cs — tests de GlyphText
+src/ZeroStart.Core/Shortcuts/ShortcutCatalog.cs — ids estables, títulos en español y defaults de los prefijos (PrefixDef) y atajos de acción (ActionDef)
+src/ZeroStart.Core/Shortcuts/ShortcutText.cs — texto canónico de atajos ("Ctrl+Shift+Enter", "Ctrl+OemComma"): TryParse/Format/DisplayKey
+src/ZeroStart.Core/Shortcuts/ShortcutValidator.cs — validación pura de prefijos (sin ambigüedad con texto normal, sin choques) y atajos (modificador, duplicados, Ctrl+1…9 reservado)
+src/ZeroStart.Core/Shortcuts/ShortcutMap.cs — valores efectivos (override o default), se reconstruye con SettingsStore.Changed y dispara Changed solo si algo cambió; ChipFor(texto)
+tests/ZeroStart.Core.Tests/Shortcuts/ShortcutTests.cs — validador, mapa, settings viejo, motor con prefijo cambiado y provider con atajo cambiado

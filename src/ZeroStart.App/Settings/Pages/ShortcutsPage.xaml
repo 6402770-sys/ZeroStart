@@ -34,18 +34,27 @@
         </ResourceDictionary>
     </Page.Resources>
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
-            <TextBlock Text="Atajos" Style="{StaticResource PageTitle}" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Atajos" Style="{StaticResource PageTitle}" />
+                <ui:Button Grid.Column="1" x:Name="ResetAll" Content="Restablecer todo" VerticalAlignment="Center" Click="ResetAll_Click" />
+            </Grid>
 
-            <TextBlock Text="Teclas del launcher" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="Prefijos de búsqueda" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="Lo que escribís al inicio para buscar solo en una fuente. Los espacios al final se muestran como ␣."
+                       Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <StackPanel x:Name="PrefixPanel" />
+
+            <TextBlock Text="Atajos del launcher" Style="{StaticResource GroupHeader}" />
+            <StackPanel x:Name="ActionPanel" />
+
+            <TextBlock Text="Navegación (fija)" Style="{StaticResource GroupHeader}" />
             <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8,4">
                 <ItemsControl x:Name="Keys" ItemTemplate="{StaticResource ShortcutRow}" />
-            </Border>
-
-            <TextBlock Text="Prefijos de búsqueda" Style="{StaticResource GroupHeader}" />
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8,4">
-                <ItemsControl x:Name="Prefixes" ItemTemplate="{StaticResource ShortcutRow}" />
             </Border>
         </StackPanel>
 </Page>

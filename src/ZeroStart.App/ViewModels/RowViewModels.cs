@@ -52,10 +52,10 @@ public sealed class ActionVm : SelectableVm
         Execute = execute;
         Destructive = destructive;
         IsExtra = isExtra;
-        if (shortcut is not null && TryParseKey(shortcut.Key, out var k))
+        if (shortcut is not null && TryConvert(shortcut, out var k, out var m))
         {
             Key = k;
-            Mods = (shortcut.Ctrl ? ModifierKeys.Control : 0) | (shortcut.Shift ? ModifierKeys.Shift : 0) | (shortcut.Alt ? ModifierKeys.Alt : 0);
+            Mods = m;
         }
     }
 
@@ -85,6 +85,13 @@ public sealed class ActionVm : SelectableVm
     public Key? Key { get; }
     public ModifierKeys Mods { get; }
 
+    /// <summary>Shortcut de Core → tecla y modificadores de WPF.</summary>
+    public static bool TryConvert(Shortcut shortcut, out Key key, out ModifierKeys mods)
+    {
+        mods = (shortcut.Ctrl ? ModifierKeys.Control : 0) | (shortcut.Shift ? ModifierKeys.Shift : 0) | (shortcut.Alt ? ModifierKeys.Alt : 0);
+        return TryParseKey(shortcut.Key, out key);
+    }
+
     private static bool TryParseKey(string s, out Key key)
     {
         if (s.Equals("Return", StringComparison.OrdinalIgnoreCase)) s = "Enter";
@@ -105,6 +112,10 @@ public sealed class ActionVm : SelectableVm
             "ENTER" => "↵",
             "BACKSPACE" or "BACK" => "⌫",
             "DELETE" => "Supr",
+            "OEMCOMMA" => ",",
+            "OEMPERIOD" => ".",
+            "OEMMINUS" => "-",
+            "OEMPLUS" => "+",
             var k => k,
         });
         return string.Join(" ", parts);

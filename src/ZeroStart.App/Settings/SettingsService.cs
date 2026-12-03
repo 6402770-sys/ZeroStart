@@ -13,7 +13,8 @@ namespace ZeroStart.App.Settings;
 /// Instancia única de la ventana de configuración, creada a demanda. Al cerrarla se suelta la referencia y se hace un
 /// GC compactante + trim del working set (como TrimService) para devolver la RAM. Nada corre mientras está cerrada.
 /// </summary>
-public sealed class SettingsService(SettingsStore store, IAppCatalog catalog, FileIndexer indexer, ClipboardStore clipboard)
+public sealed class SettingsService(SettingsStore store, IAppCatalog catalog, FileIndexer indexer, ClipboardStore clipboard,
+    ZeroStart.Core.Shortcuts.ShortcutMap shortcuts)
     : ISettingsLauncher
 {
     private SettingsWindow? _window;
@@ -29,7 +30,7 @@ public sealed class SettingsService(SettingsStore store, IAppCatalog catalog, Fi
 
         if (_window is null)
         {
-            _ctx = new SettingsContext(store, catalog, indexer, clipboard, Hotkeys) { PendingAppId = appId };
+            _ctx = new SettingsContext(store, catalog, indexer, clipboard, Hotkeys, shortcuts) { PendingAppId = appId };
             HotkeyBox.DefaultSuspender = Hotkeys;
             _window = new SettingsWindow(_ctx, page);
             _window.Closed += OnClosed;

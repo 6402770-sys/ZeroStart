@@ -12,6 +12,7 @@ using ZeroStart.Core.Files;
 using ZeroStart.Core.Icons;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Snippets;
 using ZeroStart.Core.Startup;
 using ZeroStart.Core.Storage;
@@ -66,6 +67,7 @@ public partial class App : Application
         var sc = new ServiceCollection();
         sc.AddSingleton<Database>();
         sc.AddSingleton<SettingsStore>();
+        sc.AddSingleton(sp => new ShortcutMap(sp.GetRequiredService<SettingsStore>()));
         sc.AddSingleton<BackendLoader>();
         sc.AddSingleton<IconImageCache>();
         sc.AddSingleton<LauncherViewModel>();
@@ -138,23 +140,24 @@ public partial class App : Application
 
         sc.AddSingleton<ISearchProvider>(sp => new AppsProvider(sp.GetRequiredService<IAppCatalog>(),
             sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<SettingsStore>(),
-            sp.GetRequiredService<ISettingsLauncher>()));
-        sc.AddSingleton<ISearchProvider>(sp => new CalculatorProvider(sp.GetRequiredService<IClipboardWriter>()));
+            sp.GetRequiredService<ISettingsLauncher>(), sp.GetRequiredService<ShortcutMap>()));
+        sc.AddSingleton<ISearchProvider>(sp => new CalculatorProvider(sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new FilesProvider(sp.GetRequiredService<Database>(),
-            sp.GetRequiredService<IClipboardWriter>()));
+            sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new ClipboardProvider(sp.GetRequiredService<ClipboardStore>(),
-            sp.GetRequiredService<IPasteService>()));
-        sc.AddSingleton<ISearchProvider>(sp => new SystemCommandsProvider(sp.GetRequiredService<IPowerCommands>()));
+            sp.GetRequiredService<IPasteService>(), null, sp.GetRequiredService<ShortcutMap>()));
+        sc.AddSingleton<ISearchProvider>(sp => new SystemCommandsProvider(sp.GetRequiredService<IPowerCommands>(), null, null, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<IWindowService, WindowService>();
-        sc.AddSingleton<ISearchProvider>(sp => new WindowsProvider(sp.GetRequiredService<IWindowService>()));
+        sc.AddSingleton<ISearchProvider>(sp => new WindowsProvider(sp.GetRequiredService<IWindowService>(), null, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new WindowCommandsProvider(sp.GetRequiredService<IWindowService>(),
-            () => sp.GetRequiredService<PreviousWindowTracker>().Hwnd));
+            () => sp.GetRequiredService<PreviousWindowTracker>().Hwnd, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new SnippetsProvider(sp.GetRequiredService<SettingsStore>(),
-            sp.GetRequiredService<IPasteService>(), sp.GetRequiredService<IClipboardWriter>(), ClipboardText.Read));
+            sp.GetRequiredService<IPasteService>(), sp.GetRequiredService<IClipboardWriter>(), ClipboardText.Read, null, null,
+            sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new QuicklinksProvider(sp.GetRequiredService<SettingsStore>(),
-            sp.GetRequiredService<IClipboardWriter>()));
+            sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new WebSearchProvider(sp.GetRequiredService<SettingsStore>(),
-            sp.GetRequiredService<IClipboardWriter>())); // fallback web (IsFallback = true)
+            sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>())); // fallback web (IsFallback = true)
     }
 
     /// <summary>Catálogo de apps, indexador de archivos (a los 10 s, pausado con el launcher visible) y refresco por antigüedad.</summary>
