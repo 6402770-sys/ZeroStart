@@ -54,4 +54,17 @@ src/ZeroStart.App/Icons/IconImageCache.cs — caché LRU (300) de BitmapImage co
 src/ZeroStart.App/Icons/IconView.cs — ícono liviano (OnRender): glifo Fluent o imagen del caché, carga solo al realizarse
 src/ZeroStart.App/ViewModels/LauncherViewModel.cs — estado del launcher: búsqueda con debounce, Inicio, categorías, zonas, panel Ctrl+K, anclados
 src/ZeroStart.App/ViewModels/RowViewModels.cs — view-models de filas/tiles/acciones y RelativeTime
-src/ZeroStart.App/Dev/ — TEMPORAL T3: FakeAppCatalog, FakeIconSource, DemoSearchProvider (+ web), NoopPowerCommands/NoopAppLauncher
+src/ZeroStart.Core/Apps/CategoryResolver.cs — categoría de una app: override → exe/AUMID exactos → carpeta Menú Inicio (Sistema) → keywords del nombre → "Accesorios" → Otros
+src/ZeroStart.Core/Apps/categories.json — tabla de reglas embebida (exe, prefijo AUMID, palabras del nombre) por categoría
+src/ZeroStart.Core/Apps/AppsProvider.cs — provider "apps": fuzzy (score mínimo 0.45), máx. 8; BuildActions (Abrir, admin, ubicación, desinstalar) compartido con la vista Inicio
+tests/ZeroStart.Core.Tests/Apps/ — tests de CategoryResolver y AppsProvider
+src/ZeroStart.Platform/Shell/AppsFolderEnumerator.cs — enumera shell:AppsFolder (IShellItem, STA) con filtro de no-apps
+src/ZeroStart.Platform/Shell/StartMenuFolders.cs — mapa nombre de .lnk → carpeta de primer nivel del Menú Inicio
+src/ZeroStart.Platform/Shell/AppCatalog.cs — IAppCatalog en memoria; refresca por FileSystemWatcher (2 s) y por antigüedad (>10 min al mostrar)
+src/ZeroStart.Platform/Shell/IconService.cs — IIconSource: IShellItemImageFactory → PNG en %LOCALAPPDATA%\ZeroStart\icons (clave sha1_tamaño, 30 días)
+src/ZeroStart.Platform/Shell/PngWriter.cs — codificador PNG RGBA mínimo (sin WIC ni System.Drawing)
+src/ZeroStart.Platform/Shell/AppLauncher.cs — IAppLauncher: IApplicationActivationManager (MSIX) o explorer shell:AppsFolder\…; runas; abrir ubicación; Configuración
+src/ZeroStart.Platform/Shell/StaWorker.cs — hilo STA con cola (se apaga a los 30 s ociosos) y helper de hilo STA descartable
+src/ZeroStart.Platform/Shell/ShellStrings.cs — lectura de strings de IShellItem/IShellItem2 liberando la memoria COM
+src/ZeroStart.App/WpfClipboardWriter.cs — IClipboardWriter en el hilo UI con 5 reintentos (CLIPBRD_E_CANT_OPEN)
+src/ZeroStart.App/DebugPower.cs — solo Debug: ZS_NOPOWER=1 reemplaza los comandos de energía por no-ops (pruebas en vivo)

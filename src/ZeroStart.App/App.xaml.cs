@@ -1,18 +1,22 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using ZeroStart.App.Dev;
 using ZeroStart.App.Icons;
 using ZeroStart.App.ViewModels;
 using ZeroStart.Core.Apps;
+using ZeroStart.Core.Calc;
+using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Commands;
+using ZeroStart.Core.Files;
 using ZeroStart.Core.Icons;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
 using ZeroStart.Core.Storage;
 using ZeroStart.Core;
 using ZeroStart.Core.Input;
+using ZeroStart.Core.Web;
 using ZeroStart.Platform.Input;
+using ZeroStart.Platform.Power;
+using ZeroStart.Platform.Shell;
 
 namespace ZeroStart.App;
 
@@ -51,7 +55,7 @@ public partial class App : Application
         sc.AddSingleton<BackendLoader>();
         sc.AddSingleton<IconImageCache>();
         sc.AddSingleton<LauncherViewModel>();
-        AddDevFallbacks(sc);
+        AddServices(sc);
         sc.AddSingleton<LauncherWindow>();
         sc.AddSingleton<TrayService>();
         sc.AddSingleton<TrimService>();
@@ -70,6 +74,7 @@ public partial class App : Application
         _ = ShowPipe.RunServerAsync(() => Dispatcher.BeginInvoke(launcher.ShowFromPipe), _cts.Token);
 
         StartInput(launcher, new KeyboardOptions());
+        StartBackgroundServices(launcher);
 
         // Si el proceso muere, que el hook no quede instalado.
         DispatcherUnhandledException += (_, _) => StopInput();
@@ -77,18 +82,54 @@ public partial class App : Application
         AppDomain.CurrentDomain.ProcessExit += (_, _) => StopInput();
     }
 
-    /// <summary>TEMPORAL (T3): fakes registrados solo si no hay implementaciones reales (T5, T7).</summary>
-    private static void AddDevFallbacks(IServiceCollection sc)
+    /// <summary>
+    /// Servicios reales. Los providers se registran todos acá (único lugar para sumar/quitar uno): el motor recibe
+    /// <c>GetServices&lt;ISearchProvider&gt;()</c>. Apps/Archivos/Calculadora/Comandos/Web/Quicklinks.
+    /// </summary>
+    private static void AddServices(IServiceCollection sc)
     {
-        if (!sc.Any(d => d.ServiceType == typeof(IAppCatalog)))
+        sc.AddSingleton<IClipboardWriter, WpfClipboardWriter>();
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("ZS_NOPOWER") == "1") sc.AddSingleton<IPowerCommands, NoPowerCommands>();
+        else
+#endif
+        sc.AddSingleton<IPowerCommands, PowerCommands>();
+        sc.AddSingleton<IAppCatalog>(_ => new AppCatalog());
+        sc.AddSingleton<IIconSource>(_ => new IconService());
+        sc.AddSingleton<IAppLauncher, AppLauncher>();
+        sc.AddSingleton(sp => new FileIndexer(sp.GetRequiredService<Database>(),
+            sp.GetRequiredService<SettingsStore>().Current.Files));
+
+        sc.AddSingleton<ISearchProvider>(sp => new AppsProvider(sp.GetRequiredService<IAppCatalog>(),
+            sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<SettingsStore>()));
+        sc.AddSingleton<ISearchProvider>(sp => new CalculatorProvider(sp.GetRequiredService<IClipboardWriter>()));
+        sc.AddSingleton<ISearchProvider>(sp => new FilesProvider(sp.GetRequiredService<Database>(),
+            sp.GetRequiredService<IClipboardWriter>()));
+        sc.AddSingleton<ISearchProvider>(sp => new SystemCommandsProvider(sp.GetRequiredService<IPowerCommands>()));
+        sc.AddSingleton<ISearchProvider>(sp => new QuicklinksProvider(sp.GetRequiredService<SettingsStore>(),
+            sp.GetRequiredService<IClipboardWriter>()));
+        sc.AddSingleton<ISearchProvider>(sp => new WebSearchProvider(sp.GetRequiredService<SettingsStore>(),
+            sp.GetRequiredService<IClipboardWriter>())); // fallback web (IsFallback = true)
+    }
+
+    /// <summary>Catálogo de apps, indexador de archivos (a los 10 s, pausado con el launcher visible) y refresco por antigüedad.</summary>
+    private void StartBackgroundServices(LauncherWindow launcher)
+    {
+        var sp = _services!;
+        var catalog = (AppCatalog)sp.GetRequiredService<IAppCatalog>();
+        catalog.Start();
+
+        var indexer = sp.GetRequiredService<FileIndexer>();
+        launcher.IsVisibleChanged += (_, e) =>
         {
-            sc.AddSingleton<IAppCatalog, FakeAppCatalog>();
-            sc.AddSingleton<ISearchProvider, DemoSearchProvider>();
-            sc.AddSingleton<ISearchProvider, DemoWebFallbackProvider>();
-        }
-        sc.TryAddSingleton<IIconSource, FakeIconSource>();
-        sc.TryAddSingleton<IAppLauncher, NoopAppLauncher>();
-        sc.TryAddSingleton<IPowerCommands, NoopPowerCommands>();
+            if ((bool)e.NewValue) { indexer.Gate.Pause(); catalog.RefreshIfStale(); }
+            else indexer.Gate.Resume();
+        };
+        var cts = _cts!;
+        _ = Task.Delay(TimeSpan.FromSeconds(10), cts.Token).ContinueWith(t =>
+        {
+            if (!t.IsCanceled) indexer.Start();
+        }, TaskScheduler.Default);
     }
 
     private void StartInput(LauncherWindow launcher, KeyboardOptions options)

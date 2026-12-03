@@ -59,9 +59,25 @@ public sealed class ActionVm : SelectableVm
         }
     }
 
+    public const string ConfirmText = "Presioná Enter de nuevo para confirmar";
+
+    private bool _isConfirming;
+
     public string? ResultId { get; }
     public string? Section { get; }
     public string Title { get; }
+
+    /// <summary>Acción destructiva a la espera de la segunda confirmación (3 s).</summary>
+    public bool IsConfirming
+    {
+        get => _isConfirming;
+        set
+        {
+            if (SetProperty(ref _isConfirming, value)) OnPropertyChanged(nameof(DisplayTitle));
+        }
+    }
+
+    public string DisplayTitle => _isConfirming ? ConfirmText : Title;
     public string? Chip { get; }
     public Func<ActionContext, Task> Execute { get; }
     public bool Destructive { get; }
@@ -103,6 +119,20 @@ public class ItemRowVm(SearchResult result, IReadOnlyList<ActionVm> actions) : R
     public string? Subtitle => Result.Subtitle;
     public IconRef Icon => Result.Icon;
     public string Tag { get; } = TagFor(result);
+
+    private bool _isConfirming;
+
+    /// <summary>Una acción destructiva de esta fila espera la segunda confirmación.</summary>
+    public bool IsConfirming
+    {
+        get => _isConfirming;
+        set
+        {
+            if (SetProperty(ref _isConfirming, value)) OnPropertyChanged(nameof(DisplaySubtitle));
+        }
+    }
+
+    public string? DisplaySubtitle => _isConfirming ? ActionVm.ConfirmText : Subtitle;
 
     private static string TagFor(SearchResult r)
     {

@@ -39,7 +39,7 @@ de SPEC §Ranking), `FrecencyStore`, `Core/Storage/Database` (SQLite WAL, migrac
 **Verifica:** tests del fuzzy (casos: "vsc", "code", acentos, mayúsculas), de frecencia, de cancelación y de
 migraciones.
 
-### [ ] T5 · Provider de apps y categorías · medium
+### [x] T5 · Provider de apps y categorías · medium
 `Platform/Shell/AppsFolderEnumerator` (IShellItem + PKEY_AppUserModel_ID, destino y ruta del exe),
 `IconService` (IShellItemImageFactory, caché PNG), `AppLauncher` (abrir, admin, ubicación, desinstalar vía
 ms-settings:appsfeatures), `AppsProvider`, `CategoryResolver` (SPEC §Categorías + `categories.json`
@@ -53,7 +53,7 @@ constantes, unidades (longitud, masa, temperatura, volumen, datos, tiempo, veloc
 (`0x`, `0b`, `to hex`), y separador decimal por cultura (`,` en es-AR). `CalculatorProvider`.
 **Verifica:** ≥ 60 casos de test que incluyen errores y entradas que no son matemáticas (no deben mostrar resultado).
 
-### [ ] T7 · Comandos de sistema, web y quicklinks · medium
+### [x] T7 · Comandos de sistema, web y quicklinks · medium
 `Platform/Power` (lock, sleep, hibernate, restart, shutdown, sign out, vaciar papelera), comandos `ms-settings:`
 más comunes, `SystemCommandsProvider` con confirmación en las destructivas, `WebSearchProvider` (fallback,
 motores configurables) y `QuicklinksProvider` (keyword + `{query}` url-encoded).
@@ -111,3 +111,5 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T3: queda pendiente un umbral mínimo de score por provider ("vs" matchea "Explorador de archivos"). Se aplica en T5.
 - T8: se indexan las reparse points de OneDrive; solo se saltean symlinks y junctions reales (si no, se perdía todo OneDrive). FTS5 usa `trigram remove_diacritics 1` ("camion" encuentra "Camión"). La prioridad de I/O no se baja (no hay API en .NET puro), solo la de CPU. Agregué `ISearchProvider.MaxResultsFor(Query)` (método default) para que `/` devuelva 30 resultados.
 - T8, medido: el perfil real (48k entradas) se indexa en 2,7 s y ocupa 22 MB de DB; cada consulta tarda 1-3 ms.
+- T5: COM sin marshaling (structs de CsWin32). Sin PackageCatalog (pesa): el catálogo se refresca al mostrar si pasaron más de 10 min, más un watcher de los .lnk del Start Menu. PNG con un writer propio. Se borraron los fakes de Dev/; `ZS_NOPOWER=1` en Debug evita ejecutar comandos de energía reales. Acciones destructivas: confirmación con segundo Enter o clic (3 s). Medido: 79 apps, enumeración en 97 ms, 60 MB de private bytes oculto.
+- T7: comandos (con alias es/en), web como fallback y quicklinks por keyword; solo se aceptan URLs http(s).

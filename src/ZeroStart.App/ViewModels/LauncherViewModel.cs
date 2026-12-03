@@ -43,6 +43,7 @@ public sealed partial class LauncherViewModel : ObservableObject
         UserName = UserInfo.GetDisplayName();
         Initials = ComputeInitials(UserName);
         _settings.Changed += _ => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
+        _catalog.Changed += () => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
     }
 
     // --- Estado observable -------------------------------------------------------------------------------------
@@ -108,6 +109,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     public void OnHidden()
     {
         _shown = false;
+        CancelConfirm();
         _searchCts?.Cancel();
         PanelMode = PanelMode.None;
         PanelFilter = "";
@@ -131,6 +133,7 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     partial void OnTextChanged(string value)
     {
+        CancelConfirm();
         PrefixChip = PrefixFor(value);
         IsResultsMode = value.Length > 0;
         _searchCts?.Cancel();
@@ -216,8 +219,9 @@ public sealed partial class LauncherViewModel : ObservableObject
             var pinned = _settings.Current.Pinned;
             bool isPinned = pinned.Contains(r.Id);
             if (isPinned || pinned.Count < MaxPinned)
-                list.Add(new ActionVm(null, null, isPinned ? "Desanclar" : "Anclar", null,
-                    _ => { TogglePin(r.Id); return Task.CompletedTask; }, false, true));
+                // Única fuente de Anclar/Desanclar (el provider de apps no lo agrega: también aplica a la vista Inicio).
+                list.Add(new ActionVm(null, null, isPinned ? "Desanclar" : "Anclar", "Ctrl P",
+                    _ => { TogglePin(r.Id); return Task.CompletedTask; }, false, true, new Shortcut(true, false, false, "P")));
         }
         return list;
     }
@@ -225,6 +229,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     private void Select(ItemRowVm? item)
     {
         if (ReferenceEquals(SelectedItem, item)) return;
+        CancelConfirm();
         if (SelectedItem is { } old) old.IsSelected = false;
         SelectedItem = item;
         if (item is not null) item.IsSelected = true;
@@ -474,7 +479,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     // --- Activación y acciones ---------------------------------------------------------------------------------
 
     private SearchResult MakeAppResult(AppEntry app) => new(app.Id, app.Name, app.Category, app.Icon, "Apps", 1.0,
-        [new ResultAction("Abrir", null, _ => _launcher.LaunchAsync(app))]);
+        AppsProvider.BuildActions(app, _launcher));
 
     /// <summary>Enter (secondary=false) o Ctrl+Enter (secondary=true).</summary>
     public void ActivateSelected(bool secondary)
@@ -526,6 +531,58 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     /// <summary>Registra frecuencia, oculta la ventana y recién ahí ejecuta.</summary>
     public void RunAction(ActionVm a)
+    {
+        if (NeedsConfirmation(a)) return;
+        RunConfirmed(a);
+    }
+
+    // --- Confirmación de acciones destructivas -----------------------------------------------------------------
+
+    private const int ConfirmWindowMs = 3000;
+    private ActionVm? _confirming;
+    private ItemRowVm? _confirmingRow;
+    private CancellationTokenSource? _confirmCts;
+
+    private static bool SameAction(ActionVm x, ActionVm y) =>
+        ReferenceEquals(x, y) || (x.ResultId == y.ResultId && x.Title == y.Title && x.Section == y.Section);
+
+    /// <summary>
+    /// Primera pulsación sobre una acción destructiva: pasa a estado "confirmar" por 3 s y no ejecuta (devuelve true).
+    /// Segunda pulsación sobre la misma acción dentro de la ventana: devuelve false y se ejecuta.
+    /// </summary>
+    private bool NeedsConfirmation(ActionVm a)
+    {
+        if (!a.Destructive) return false;
+        if (_confirming is not null && SameAction(_confirming, a)) { CancelConfirm(); return false; }
+        CancelConfirm();
+        _confirming = a;
+        a.IsConfirming = true;
+        if (IsResultsMode && SelectedItem is { } row && row.Actions.Any(x => ReferenceEquals(x, a)))
+        {
+            _confirmingRow = row;
+            row.IsConfirming = true;
+        }
+        var cts = _confirmCts = new CancellationTokenSource();
+        _ = Task.Delay(ConfirmWindowMs, cts.Token).ContinueWith(t =>
+        {
+            if (t.IsCanceled) return;
+            _ui?.Post(_ => { if (ReferenceEquals(_confirmCts, cts)) CancelConfirm(); }, null);
+        }, TaskScheduler.Default);
+        return true;
+    }
+
+    /// <summary>Cancela la confirmación pendiente (otra tecla, cambio de selección, cierre del panel, ocultar).</summary>
+    public void CancelConfirm()
+    {
+        if (_confirming is null) return;
+        _confirmCts?.Cancel();
+        _confirmCts = null;
+        _confirming.IsConfirming = false;
+        _confirming = null;
+        if (_confirmingRow is not null) { _confirmingRow.IsConfirming = false; _confirmingRow = null; }
+    }
+
+    private void RunConfirmed(ActionVm a)
     {
         if (a.ResultId is { } id && a.Section != SearchSections.Calculator)
         {
@@ -613,14 +670,17 @@ public sealed partial class LauncherViewModel : ObservableObject
     public void TogglePowerMenu()
     {
         if (PanelMode == PanelMode.Power) { ClosePanel(); return; }
-        _panelAll =
-        [
-            new ActionVm(null, null, "Bloquear", null, _ => { _power.Lock(); return Task.CompletedTask; }),
-            new ActionVm(null, null, "Suspender", null, _ => { _power.Sleep(); return Task.CompletedTask; }),
-            new ActionVm(null, null, "Cerrar sesión", null, _ => { _power.SignOut(); return Task.CompletedTask; }),
-            new ActionVm(null, null, "Reiniciar", null, _ => { _power.Restart(); return Task.CompletedTask; }, true),
-            new ActionVm(null, null, "Apagar", null, _ => { _power.Shutdown(); return Task.CompletedTask; }, true),
-        ];
+        // Task.Run: Suspender/Hibernar bloquean hasta que el equipo se reanuda. Las destructivas piden confirmación.
+        var items = new List<ActionVm>(6)
+        {
+            new(null, null, "Bloquear", null, _ => Task.Run(_power.Lock)),
+            new(null, null, "Suspender", null, _ => Task.Run(_power.Sleep)),
+        };
+        if (_power.CanHibernate) items.Add(new(null, null, "Hibernar", null, _ => Task.Run(_power.Hibernate)));
+        items.Add(new(null, null, "Cerrar sesión", null, _ => Task.Run(_power.SignOut), true));
+        items.Add(new(null, null, "Reiniciar", null, _ => Task.Run(_power.Restart), true));
+        items.Add(new(null, null, "Apagar", null, _ => Task.Run(_power.Shutdown), true));
+        _panelAll = items;
         PanelFilter = "";
         PanelMode = PanelMode.Power;
         ApplyPanelFilter();
@@ -628,6 +688,7 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     public void ClosePanel()
     {
+        CancelConfirm();
         PanelMode = PanelMode.None;
         PanelItems = _panelAll = [];
     }
@@ -652,25 +713,29 @@ public sealed partial class LauncherViewModel : ObservableObject
         for (int i = 0; i < items.Count; i++) if (items[i].IsSelected) cur = i;
         int next = Math.Clamp(cur + delta, 0, items.Count - 1);
         if (items.Count == 0 || next == cur) return;
+        CancelConfirm();
         if (cur >= 0) items[cur].IsSelected = false;
         items[next].IsSelected = true;
     }
 
     public void SelectPanelItem(ActionVm a)
     {
+        if (_confirming is not null && !SameAction(_confirming, a)) CancelConfirm();
         foreach (var x in PanelItems) x.IsSelected = ReferenceEquals(x, a);
     }
 
     public void RunPanelSelected()
     {
         foreach (var a in PanelItems)
-            if (a.IsSelected) { ClosePanel(); RunAction(a); return; }
+            if (a.IsSelected) { RunPanelItem(a); return; }
     }
 
+    /// <summary>Ejecuta una acción del panel; las destructivas piden una segunda pulsación sin cerrar el panel.</summary>
     public void RunPanelItem(ActionVm a)
     {
+        if (NeedsConfirmation(a)) return;
         ClosePanel();
-        RunAction(a);
+        RunConfirmed(a);
     }
 
     /// <summary>El usuario tipeó con el foco en una grilla: el foco vuelve a la búsqueda.</summary>

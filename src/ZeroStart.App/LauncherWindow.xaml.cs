@@ -109,6 +109,11 @@ public partial class LauncherWindow : Window
         var mods = Keyboard.Modifiers;
         bool ctrl = mods == ModifierKeys.Control;
 
+        // Confirmación de acciones destructivas: cualquier tecla que no sea Enter (ni un modificador solo) la cancela.
+        if (key is not (Key.Enter or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
+                or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
+            _vm.CancelConfirm();
+
         if (_vm.IsPanelOpen)
         {
             switch (key)
