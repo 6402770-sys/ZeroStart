@@ -3,8 +3,9 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:s="clr-namespace:ZeroStart.App.Settings"
+                 xmlns:vs="clr-namespace:ZeroStart.App.Visuals"
                  Title="Bienvenido a ZeroStart"
-                 Width="520" Height="440"
+                 Width="520" Height="480"
                  ResizeMode="NoResize"
                  WindowStartupLocation="Manual"
                  WindowBackdropType="None"
@@ -13,8 +14,10 @@
                  Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                  FontFamily="Segoe UI Variable Text, Segoe UI">
     <Grid>
+        <!-- Capa 0: tinte de legibilidad sobre el fondo del sistema (Acrílico/Mica); colapsada en Sólido. -->
+        <Border x:Name="BackdropTint" IsHitTestVisible="False" Visibility="Collapsed" />
         <ui:TitleBar Title="" ShowMaximize="False" ShowMinimize="False" VerticalAlignment="Top" />
-        <Grid Margin="32,40,32,24">
+        <Grid Margin="32,36,32,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -22,20 +25,25 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <StackPanel>
-                <Image x:Name="Logo" Width="48" Height="48" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock Text="Bienvenido a ZeroStart" FontSize="24" FontWeight="SemiBold" Margin="0,16,0,0" />
-                <TextBlock FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0"
+                <Image x:Name="Logo" Width="48" Height="48" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"
+                       vs:Motion.Stagger="True" />
+                <TextBlock Text="Bienvenido a ZeroStart" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,0" vs:Motion.Stagger="True" />
+                <TextBlock FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" vs:Motion.Stagger="True"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            Text="Un Inicio más rápido: buscá apps, archivos, comandos y más con solo empezar a escribir." />
             </StackPanel>
-            <StackPanel Grid.Row="1" Margin="0,24,0,0">
-                <s:SettingCard Title="Usar la tecla Windows" Description="Tocá Win para abrir ZeroStart en lugar del menú Inicio.">
+            <StackPanel Grid.Row="1" Margin="0,16,0,0">
+                <s:SettingCard Title="Usar la tecla Windows" Description="Tocá Win para abrir ZeroStart en lugar del menú Inicio."
+                               Glyph="&#xE765;" Category="Internet">
                     <ui:ToggleSwitch x:Name="WinKey" IsChecked="True" />
                 </s:SettingCard>
-                <s:SettingCard Title="Iniciar con Windows">
+                <s:SettingCard Title="Iniciar con Windows" Glyph="&#xE7E8;" Category="Juegos">
                     <ui:ToggleSwitch x:Name="Startup" IsChecked="True" />
                 </s:SettingCard>
-                <TextBlock FontSize="12" Margin="0,10,0,0" Text="También podés abrirlo con Alt+Space."
+                <TextBlock FontSize="12" Margin="0,10,0,6" Text="Probá estos prefijos" vs:Motion.Stagger="True"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <WrapPanel x:Name="Chips" />
+                <TextBlock x:Name="AltHint" FontSize="12" Margin="0,6,0,0" vs:Motion.Stagger="True"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <ui:Button Grid.Row="3" Content="Empezar" Appearance="Primary" HorizontalAlignment="Right"

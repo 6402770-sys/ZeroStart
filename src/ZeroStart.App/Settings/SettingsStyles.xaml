@@ -58,6 +58,60 @@
         </Setter>
     </Style>
 
+
+    <!-- Foco de teclado de un tile: contorno redondeado por fuera del borde -->
+    <Style x:Key="ChoiceTileFocus">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-3" RadiusX="10" RadiusY="10" StrokeThickness="2" SnapsToDevicePixels="True"
+                               Stroke="{DynamicResource TextFillColorPrimaryBrush}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tile seleccionable (RadioButton): el contenido va adentro; seleccionado = borde de acento de 2 px + insignia con check -->
+    <Style x:Key="ChoiceTile" TargetType="RadioButton">
+        <Setter Property="Width" Value="132" />
+        <Setter Property="MinHeight" Value="96" />
+        <Setter Property="Margin" Value="0,0,12,0" />
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Top" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ChoiceTileFocus}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="Stroke" CornerRadius="8" BorderThickness="1" Background="Transparent"
+                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                        <Border x:Name="Selected" CornerRadius="8" BorderThickness="2" Visibility="Collapsed"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" />
+                        <Border x:Name="Badge" Visibility="Collapsed" Width="16" Height="16" CornerRadius="8"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0"
+                                Background="{DynamicResource AccentFillColorDefaultBrush}">
+                            <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Stroke" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Selected" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="VirtualList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="Background" Value="Transparent" />

@@ -107,8 +107,8 @@ tests/ZeroStart.Core.Tests/{Apps/CategoryOrderingTests,Web/QuicklinkCrudTests}.c
 src/ZeroStart.App/Settings/SettingsService.cs — ISettingsLauncher: ventana única creada a demanda; al cerrar suelta todo + GC compactante + trim
 src/ZeroStart.App/Settings/SettingsWindow.xaml(.cs) — FluentWindow 960×680 con NavigationView (páginas creadas a demanda por PageProvider) y ContentDialogHost
 src/ZeroStart.App/Settings/SettingsContext.cs — servicios que usan las páginas (store, catálogo, indexador, portapapeles, suspensor de atajos)
-src/ZeroStart.App/Settings/SettingsStyles.xaml — estilos compartidos de las páginas (títulos, texto secundario, error, botón de ícono, lista virtualizada)
-src/ZeroStart.App/Settings/SettingCard.cs — CardControl con Title/Description (header 14/12 px)
+src/ZeroStart.App/Settings/SettingsStyles.xaml — estilos compartidos de las páginas (títulos, texto secundario, error, botón de ícono, lista virtualizada, tile seleccionable ChoiceTile)
+src/ZeroStart.App/Settings/SettingCard.cs — CardControl con Title/Description (header 14/12 px), baldosa opcional (Glyph/Category) y aparición escalonada
 src/ZeroStart.App/Settings/HotkeyBox.cs — grabador de atajos (chips, modo grabación, suspende atajos globales mientras graba)
 src/ZeroStart.App/Settings/StringListEditor.xaml(.cs) — lista editable de textos (exclusiones, apps excluidas, carpetas con OpenFolderDialog)
 src/ZeroStart.App/Settings/EntryDialogs.cs — ContentDialogs de alta/edición de snippets y quicklinks y de confirmación
@@ -120,7 +120,7 @@ src/ZeroStart.Core/Startup/StartupEntry.cs — lógica pura del valor Run "ZeroS
 src/ZeroStart.Platform/Startup/RunKey.cs — aplica StartupEntry sobre HKCU\...\Run (Registry de la BCL)
 src/ZeroStart.App/Assets/zerostart.ico — ícono de la app (16–256 px): ApplicationIcon, tray y ventanas (Resource embebido)
 src/ZeroStart.App/AppIcon.cs — carga el frame del .ico más cercano a un tamaño (tray 32, onboarding 48)
-src/ZeroStart.App/Onboarding/OnboardingWindow.xaml(.cs) — primer arranque (520×440): tecla Win, iniciar con Windows; Empezar y X guardan OnboardingDone
+src/ZeroStart.App/Onboarding/OnboardingWindow.xaml(.cs) — primer arranque (520×480): fondo como la configuración, tecla Win, iniciar con Windows, chips de prefijos y atajo alternativo; Empezar y X guardan OnboardingDone
 src/ZeroStart.App/PerfLog.cs — mediciones opt-in con ZS_PERF=1 (apertura hasta primer render, búsqueda) en %LOCALAPPDATA%\ZeroStart\perf.log
 tests/ZeroStart.Core.Tests/Startup/StartupEntryTests.cs — tests de la decisión add/update/remove de la clave Run
 README.md — qué es, instalación, uso, datos, privacidad, desinstalar y métricas medidas
@@ -140,9 +140,18 @@ src/ZeroStart.Core/Home/RecentsMixer.cs — mezcla apps (frecencia) y archivos r
 src/ZeroStart.Core/Home/Suggestions.cs — sugeridos para anclar (frecencia o apps comunes) y nombres del navegador predeterminado
 src/ZeroStart.Platform/Shell/DefaultBrowser.cs — ProgId del navegador predeterminado (HKCU, se lee una vez)
 src/ZeroStart.App/AppRestart.cs — reinicio de la app (--background --restarted); el proceso nuevo espera el mutex hasta 5 s
-src/ZeroStart.App/Visuals/AppearanceService.cs — estado de fondo/tema/animaciones (Changed, RestartRequired), reutilizable por F3b
+src/ZeroStart.App/Visuals/AppearanceService.cs — estado de fondo/tema/animaciones (Changed, RestartRequired)
 src/ZeroStart.App/Visuals/CategoryBrushes.cs — pinceles congelados de la paleta por categoría y tema
 src/ZeroStart.App/Visuals/Motion.cs — única puerta de animaciones (apertura, escalonado, hover, drill-in, panel); sin storyboards
 src/ZeroStart.App/Visuals/SelectableSurface.cs — fondo/hover/selección/indicador de un item pintado en OnRender
 tests/ZeroStart.Core.Tests/Appearance/ — tests de paleta, contraste, Backdrop y carga de settings viejos
 tests/ZeroStart.Core.Tests/Home/ — tests de saludo, mezcla de recientes, sugeridos y lector de archivos recientes
+src/ZeroStart.Core/Appearance/AppearancePreview.cs — lógica pura de F3b: opacidad de la vista previa por fondo, gradiente del escritorio, tinte de acento y categoría de color por página de configuración
+tests/ZeroStart.Core.Tests/Appearance/AppearancePreviewTests.cs — tests de AppearancePreview
+src/ZeroStart.App/Visuals/WindowAppearance.cs — fondo de SettingsWindow/OnboardingWindow (Sólido/Acrílico/Mica + capa de tinte), en caliente; se suelta al cerrar
+src/ZeroStart.App/Settings/CategoryTile.cs — baldosa 36×36 con glifo y color de la paleta (o acento); se repinta al cambiar el tema
+src/ZeroStart.App/Settings/PageHeader.xaml(.cs) — encabezado de página (baldosa + título 24 + subtítulo 12); reemplaza al PageTitle
+src/ZeroStart.App/Settings/LivePreview.xaml(.cs) — vista previa en vivo de la página Apariencia (mini launcher sobre "escritorio", repite la aparición al cambiar algo)
+src/ZeroStart.App/Settings/MiniWindow.xaml(.cs) — dibujo de ventana en miniatura (superficie con opacidad + barras) para los tiles de tema y fondo
+src/ZeroStart.App/Settings/DesktopBrush.cs — gradiente del "escritorio" simulado (acento oscurecido → aclarado), pincel compartido congelado
+src/ZeroStart.App/Settings/Pages/AppearancePage.xaml(.cs) — vista previa, tiles de Tema y Fondo (RadioButton con flechas propias), avisos de GPU/reinicio y Animaciones

@@ -9,18 +9,112 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/ZeroStart.App;component/Settings/SettingsStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="TileName" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Margin" Value="0,6,0,0" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="TileDesc" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Margin" Value="0,1,0,0" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
         </ResourceDictionary>
     </Page.Resources>
-        <StackPanel MaxWidth="900" Margin="24,20,24,24">
-            <TextBlock Text="Apariencia" Style="{StaticResource PageTitle}" />
+    <StackPanel MaxWidth="900" Margin="24,20,24,24">
+        <s:PageHeader Title="Apariencia" Subtitle="Tema, fondo y animaciones." Glyph="&#xE790;" />
 
-            <TextBlock Text="Tema" Style="{StaticResource GroupHeader}" />
-            <s:SettingCard Title="Tema" Description="Sistema sigue el modo de apps de Windows.">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="ThemeSystem" Content="Sistema" GroupName="theme" MinWidth="0" Margin="0,0,16,0" Checked="Theme_Checked" />
-                    <RadioButton x:Name="ThemeLight" Content="Claro" GroupName="theme" MinWidth="0" Margin="0,0,16,0" Checked="Theme_Checked" />
-                    <RadioButton x:Name="ThemeDark" Content="Oscuro" GroupName="theme" MinWidth="0" Margin="0" Checked="Theme_Checked" />
+        <!-- Vista previa en vivo -->
+        <s:LivePreview />
+
+        <!-- Tema -->
+        <TextBlock Text="Tema" Style="{StaticResource GroupHeader}" />
+        <StackPanel Orientation="Horizontal" PreviewKeyDown="Tiles_PreviewKeyDown">
+            <RadioButton x:Name="ThemeSystem" GroupName="theme" Style="{StaticResource ChoiceTile}" AutomationProperties.Name="Sistema" Checked="Theme_Checked">
+                <StackPanel>
+                    <Grid Width="116" Height="58">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid ClipToBounds="True">
+                            <s:MiniWindow Width="116" HorizontalAlignment="Left" Surface="#F3F3F3" Bar="#C9C9C9" />
+                        </Grid>
+                        <Grid Grid.Column="1" ClipToBounds="True">
+                            <s:MiniWindow Width="116" HorizontalAlignment="Right" Surface="#202020" Bar="#4A4A4A" />
+                        </Grid>
+                    </Grid>
+                    <TextBlock Text="Sistema" Style="{StaticResource TileName}" />
                 </StackPanel>
-            </s:SettingCard>
+            </RadioButton>
+            <RadioButton x:Name="ThemeLight" GroupName="theme" Style="{StaticResource ChoiceTile}" AutomationProperties.Name="Claro" Checked="Theme_Checked">
+                <StackPanel>
+                    <s:MiniWindow Width="116" Height="58" Surface="#F3F3F3" Bar="#C9C9C9" />
+                    <TextBlock Text="Claro" Style="{StaticResource TileName}" />
+                </StackPanel>
+            </RadioButton>
+            <RadioButton x:Name="ThemeDark" GroupName="theme" Style="{StaticResource ChoiceTile}" AutomationProperties.Name="Oscuro" Checked="Theme_Checked">
+                <StackPanel>
+                    <s:MiniWindow Width="116" Height="58" Surface="#202020" Bar="#4A4A4A" />
+                    <TextBlock Text="Oscuro" Style="{StaticResource TileName}" />
+                </StackPanel>
+            </RadioButton>
         </StackPanel>
+
+        <!-- Fondo -->
+        <TextBlock Text="Fondo" Style="{StaticResource GroupHeader}" />
+        <StackPanel Orientation="Horizontal" PreviewKeyDown="Tiles_PreviewKeyDown">
+            <RadioButton x:Name="BackdropSolid" GroupName="backdrop" Style="{StaticResource ChoiceTile}" Height="124" AutomationProperties.Name="Sólido" Checked="Backdrop_Checked">
+                <StackPanel>
+                    <Border Width="116" Height="58" CornerRadius="6" Background="{x:Static s:DesktopBrush.Instance}">
+                        <s:MiniWindow Width="92" Height="42" Surface="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                      Bar="{DynamicResource ControlStrongStrokeColorDefaultBrush}" SurfaceOpacity="1.0" />
+                    </Border>
+                    <TextBlock Text="Sólido" Style="{StaticResource TileName}" />
+                    <TextBlock Text="Menor consumo" Style="{StaticResource TileDesc}" />
+                </StackPanel>
+            </RadioButton>
+            <RadioButton x:Name="BackdropAcrylic" GroupName="backdrop" Style="{StaticResource ChoiceTile}" Height="124" AutomationProperties.Name="Acrílico" Checked="Backdrop_Checked">
+                <StackPanel>
+                    <Border Width="116" Height="58" CornerRadius="6" Background="{x:Static s:DesktopBrush.Instance}">
+                        <s:MiniWindow Width="92" Height="42" Surface="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                      Bar="{DynamicResource ControlStrongStrokeColorDefaultBrush}" SurfaceOpacity="0.78" />
+                    </Border>
+                    <TextBlock Text="Acrílico" Style="{StaticResource TileName}" />
+                    <TextBlock Text="Translúcido" Style="{StaticResource TileDesc}" />
+                </StackPanel>
+            </RadioButton>
+            <RadioButton x:Name="BackdropMica" GroupName="backdrop" Style="{StaticResource ChoiceTile}" Height="124" AutomationProperties.Name="Mica" Checked="Backdrop_Checked">
+                <StackPanel>
+                    <Border Width="116" Height="58" CornerRadius="6" Background="{x:Static s:DesktopBrush.Instance}">
+                        <s:MiniWindow Width="92" Height="42" Surface="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                      Bar="{DynamicResource ControlStrongStrokeColorDefaultBrush}" SurfaceOpacity="0.9" />
+                    </Border>
+                    <TextBlock Text="Mica" Style="{StaticResource TileName}" />
+                    <TextBlock Text="Toma el tono del escritorio" Style="{StaticResource TileDesc}" />
+                </StackPanel>
+            </RadioButton>
+        </StackPanel>
+
+        <ui:InfoBar x:Name="GpuInfo" Severity="Informational" IsClosable="False" IsOpen="False" Margin="0,12,0,0"
+                    Title="" Message="Acrílico y Mica usan la GPU: ZeroStart ocupa unos 30 MB más de memoria." />
+        <!-- La plantilla de InfoBar no muestra contenido: el botÃ³n va superpuesto a la derecha de la barra. -->
+        <Grid x:Name="RestartHost" Margin="0,8,0,0" Visibility="Collapsed">
+            <ui:InfoBar Severity="Warning" IsClosable="False" IsOpen="True" Title=""
+                        Message="El nuevo fondo se aplica al reiniciar ZeroStart." />
+            <ui:Button Content="Reiniciar ahora" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"
+                       Click="Restart_Click" />
+        </Grid>
+        <TextBlock x:Name="RestartError" Style="{StaticResource ErrorText}" Margin="0,6,0,0" Visibility="Collapsed"
+                   Text="No se pudo reiniciar. Cerrá y abrí ZeroStart." />
+
+        <!-- Animaciones -->
+        <s:SettingCard Margin="0,20,0,4" Title="Animaciones" Description="Apertura, aparición de elementos y transiciones.">
+            <ui:ToggleSwitch x:Name="AnimToggle" AutomationProperties.Name="Animaciones" Checked="Anim_Changed" Unchecked="Anim_Changed" />
+        </s:SettingCard>
+        <TextBlock x:Name="SystemAnimNote" Style="{StaticResource Secondary}" FontSize="11" Margin="4,4,0,0" Visibility="Collapsed"
+                   Text="Windows tiene las animaciones desactivadas, así que ZeroStart tampoco anima." />
+    </StackPanel>
 </Page>

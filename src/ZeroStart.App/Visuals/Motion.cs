@@ -66,16 +66,16 @@ public static class Motion
     /// 140 ms, con 18 ms de retardo entre uno y otro. Anima como máximo 24; el resto queda visible al instante.
     /// Debe llamarse en el mismo ciclo en que se muestra la ventana (antes del primer frame) con el layout ya hecho.
     /// </summary>
-    public static void RevealStaggered(DependencyObject host)
+    public static void RevealStaggered(DependencyObject host, int maxElements = StaggerMaxElements)
     {
         if (!ShouldAnimate) return;
         int n = 0;
-        Walk(host, ref n);
+        Walk(host, ref n, maxElements);
     }
 
-    private static void Walk(DependencyObject d, ref int n)
+    private static void Walk(DependencyObject d, ref int n, int max)
     {
-        if (n >= StaggerMaxElements) return;
+        if (n >= max) return;
         if (d is UIElement { Visibility: not Visibility.Visible }) return; // subárbol oculto (ej. la vista de categoría)
         if (d is UIElement el && GetStagger(d))
         {
@@ -85,8 +85,8 @@ public static class Motion
         int count = VisualTreeHelper.GetChildrenCount(d);
         for (int i = 0; i < count; i++)
         {
-            Walk(VisualTreeHelper.GetChild(d, i), ref n);
-            if (n >= StaggerMaxElements) return;
+            Walk(VisualTreeHelper.GetChild(d, i), ref n, max);
+            if (n >= max) return;
         }
     }
 
@@ -194,6 +194,18 @@ public static class Motion
         move.Completed += (_, _) => { if (ReferenceEquals(el.RenderTransform, shift)) el.ClearValue(UIElement.RenderTransformProperty); };
         el.BeginAnimation(UIElement.OpacityProperty, Anim(0, 1, ms, EaseOut));
         shift.BeginAnimation(TranslateTransform.XProperty, move);
+    }
+
+    /// <summary>Entrada de una página de la configuración: opacidad 0→1 + desplazamiento Y 8→0, 140 ms (EaseOut).</summary>
+    public static void PageEnter(UIElement el)
+    {
+        if (!ShouldAnimate) { el.BeginAnimation(UIElement.OpacityProperty, null); el.Opacity = 1; el.ClearValue(UIElement.RenderTransformProperty); return; }
+        var shift = new TranslateTransform(0, 8);
+        el.RenderTransform = shift;
+        var move = Anim(8, 0, 140, EaseOut);
+        move.Completed += (_, _) => { if (ReferenceEquals(el.RenderTransform, shift)) el.ClearValue(UIElement.RenderTransformProperty); };
+        el.BeginAnimation(UIElement.OpacityProperty, Anim(0, 1, 140, EaseOut));
+        shift.BeginAnimation(TranslateTransform.YProperty, move);
     }
 
     /// <summary>Panel flotante: escala <paramref name="from"/>→1 + fade (el origen lo define RenderTransformOrigin del elemento).</summary>

@@ -262,7 +262,7 @@ public partial class App : Application
 
     private void ShowOnboarding(SettingsStore store, LauncherWindow launcher)
     {
-        _onboarding = new OnboardingWindow(store);
+        _onboarding = new OnboardingWindow(store, _services!.GetRequiredService<ShortcutMap>(), _services!.GetRequiredService<AppearanceService>());
         _onboarding.Closed += (_, _) =>
         {
             _onboarding = null; // se destruye: no queda nada en memoria

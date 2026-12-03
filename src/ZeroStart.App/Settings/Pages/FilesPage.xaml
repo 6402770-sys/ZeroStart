@@ -12,7 +12,7 @@
         </ResourceDictionary>
     </Page.Resources>
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
-            <TextBlock Text="Archivos" Style="{StaticResource PageTitle}" />
+            <s:PageHeader Title="Archivos" Subtitle="Carpetas indexadas y exclusiones." Glyph="&#xE8B7;" Category="Productividad" />
 
             <TextBlock Text="Carpetas indexadas" Style="{StaticResource GroupHeader}" />
             <s:StringListEditor x:Name="Folders" PickFolder="True" />

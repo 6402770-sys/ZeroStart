@@ -17,6 +17,9 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Capa 0: tinte de legibilidad sobre el fondo del sistema (Acrílico/Mica); colapsada en Sólido. -->
+        <Border x:Name="BackdropTint" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed" />
+
         <ui:NavigationView x:Name="Nav" Grid.Row="1"
                            PaneDisplayMode="Left" OpenPaneLength="220"
                            IsBackButtonVisible="Collapsed" IsPaneToggleVisible="False"

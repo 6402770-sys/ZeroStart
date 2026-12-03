@@ -12,7 +12,7 @@
         </ResourceDictionary>
     </Page.Resources>
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
-            <TextBlock Text="Web y quicklinks" Style="{StaticResource PageTitle}" />
+            <s:PageHeader Title="Web y quicklinks" Subtitle="Buscadores y atajos a sitios." Glyph="&#xE774;" Category="Internet" />
 
             <TextBlock Text="Búsqueda web" Style="{StaticResource GroupHeader}" />
             <s:SettingCard Title="Buscador por defecto" Description="Se usa cuando lo que escribís no coincide con nada.">

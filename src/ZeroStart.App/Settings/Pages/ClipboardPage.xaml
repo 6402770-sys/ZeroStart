@@ -12,7 +12,7 @@
         </ResourceDictionary>
     </Page.Resources>
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
-            <TextBlock Text="Portapapeles" Style="{StaticResource PageTitle}" />
+            <s:PageHeader Title="Portapapeles" Subtitle="Historial, retención y apps excluidas." Glyph="&#xE77F;" Category="Creatividad" />
 
             <TextBlock Text="Historial" Style="{StaticResource GroupHeader}" />
             <s:SettingCard Title="Guardar historial" Description="Guarda lo que copiás para buscarlo con «cb ».">

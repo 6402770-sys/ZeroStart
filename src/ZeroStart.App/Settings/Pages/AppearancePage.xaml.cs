@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using ZeroStart.App.Visuals;
+using ZeroStart.Core.Appearance;
 
 namespace ZeroStart.App.Settings.Pages;
 
@@ -18,7 +21,41 @@ public partial class AppearancePage : Page
             case "Dark": ThemeDark.IsChecked = true; break;
             default: ThemeSystem.IsChecked = true; break;
         }
+        switch (Backdrop.Parse(ctx.Current.General.Backdrop))
+        {
+            case BackdropKind.Acrylic: BackdropAcrylic.IsChecked = true; break;
+            case BackdropKind.Mica: BackdropMica.IsChecked = true; break;
+            default: BackdropSolid.IsChecked = true; break;
+        }
+        AnimToggle.IsChecked = ctx.Current.General.Animations;
+        SystemAnimNote.Visibility = SystemParameters.ClientAreaAnimation ? Visibility.Collapsed : Visibility.Visible;
+        RefreshInfo();
         _loading = false;
+
+        // Mientras la página está en pantalla escucha los cambios de fondo (avisos de GPU y de reinicio); al salir suelta el handler.
+        Loaded += (_, _) =>
+        {
+            RefreshInfo();
+            if (AppearanceService.Current is { } a) { a.Changed -= RefreshInfo; a.Changed += RefreshInfo; }
+        };
+        Unloaded += (_, _) => { if (AppearanceService.Current is { } a) a.Changed -= RefreshInfo; };
+    }
+
+    /// <summary>
+    /// Flechas entre los tiles de un grupo (con cierre cíclico): mueve el foco y selecciona. Se resuelve acá porque el ScrollViewer de
+    /// la página se queda con las flechas antes de que la navegación de foco de WPF las vea.
+    /// </summary>
+    private void Tiles_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        int step = e.Key switch { Key.Right or Key.Down => 1, Key.Left or Key.Up => -1, _ => 0 };
+        if (step == 0 || sender is not Panel panel || Keyboard.FocusedElement is not RadioButton current) return;
+        var tiles = panel.Children.OfType<RadioButton>().ToList();
+        int i = tiles.IndexOf(current);
+        if (i < 0) return;
+        var next = tiles[(i + step + tiles.Count) % tiles.Count];
+        next.Focus();
+        next.IsChecked = true;
+        e.Handled = true;
     }
 
     private void Theme_Checked(object sender, RoutedEventArgs e)
@@ -26,5 +63,38 @@ public partial class AppearancePage : Page
         if (_loading) return;
         string v = ThemeLight.IsChecked == true ? "Light" : ThemeDark.IsChecked == true ? "Dark" : "System";
         _ctx.Update(s => s with { General = s.General with { Theme = v } });
+    }
+
+    private void Backdrop_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var kind = BackdropAcrylic.IsChecked == true ? BackdropKind.Acrylic : BackdropMica.IsChecked == true ? BackdropKind.Mica : BackdropKind.Solid;
+        string v = Backdrop.ToSetting(kind);
+        RestartError.Visibility = Visibility.Collapsed;
+        _ctx.Update(s => s with { General = s.General with { Backdrop = v } });
+        RefreshInfo();
+    }
+
+    private void Anim_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        bool on = AnimToggle.IsChecked == true;
+        _ctx.Update(s => s with { General = s.General with { Animations = on } });
+    }
+
+    /// <summary>Aviso informativo si el fondo elegido usa la GPU; advertencia con "Reiniciar ahora" si el cambio necesita reiniciar.</summary>
+    private void RefreshInfo()
+    {
+        var a = AppearanceService.Current;
+        var setting = a?.Setting ?? Backdrop.Parse(_ctx.Current.General.Backdrop);
+        GpuInfo.IsOpen = Backdrop.NeedsHardware(setting);
+        bool restart = a?.RestartRequired ?? false;
+        RestartHost.Visibility = restart ? Visibility.Visible : Visibility.Collapsed;
+        if (!restart) RestartError.Visibility = Visibility.Collapsed;
+    }
+
+    private void Restart_Click(object sender, RoutedEventArgs e)
+    {
+        if (!new AppRestart().RestartNow()) RestartError.Visibility = Visibility.Visible; // AppRestart no guarda estado
     }
 }

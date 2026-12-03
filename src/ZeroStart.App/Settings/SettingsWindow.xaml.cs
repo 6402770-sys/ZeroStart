@@ -3,6 +3,7 @@ using System.Windows.Interop;
 using Wpf.Ui.Abstractions;
 using Wpf.Ui.Controls;
 using ZeroStart.App.Settings.Pages;
+using ZeroStart.App.Visuals;
 using ZeroStart.Core.Settings;
 using ZeroStart.Platform.Windowing;
 
@@ -39,7 +40,26 @@ public partial class SettingsWindow : FluentWindow
         };
         nint hwnd = new WindowInteropHelper(this).EnsureHandle();
         WindowCentering.CenterOnCursorMonitor(hwnd, Width, Height);
+        if (AppearanceService.Current is { } appearance) WindowAppearance.Attach(this, BackdropTint, appearance);
+        Nav.Navigated += OnNavigated;
         Loaded += (_, _) => NavigateTo(_initial);
+    }
+
+    private const int MaxStaggeredCards = 12;
+    private readonly HashSet<Type> _revealed = [];
+
+    /// <summary>
+    /// Transición entre páginas (Transition de Wpf.Ui queda en None: no respeta el toggle de animaciones): el contenido entra con
+    /// fade + Y 8→0 y, la primera vez que se ve cada página, sus SettingCard aparecen escalonadas. Todo por Motion.
+    /// </summary>
+    private void OnNavigated(NavigationView sender, NavigatedEventArgs args)
+    {
+        if (args.Page is not FrameworkElement page || !Motion.ShouldAnimate) return;
+        bool first = _revealed.Add(page.GetType());
+        Motion.PageEnter(page);
+        if (!first) return;
+        page.UpdateLayout();
+        Motion.RevealStaggered(page, MaxStaggeredCards);
     }
 
     private static System.Windows.Controls.ScrollViewer? FirstScrollViewer(DependencyObject d)

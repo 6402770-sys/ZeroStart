@@ -39,8 +39,8 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="Atajos" Style="{StaticResource PageTitle}" />
-                <ui:Button Grid.Column="1" x:Name="ResetAll" Content="Restablecer todo" VerticalAlignment="Center" Click="ResetAll_Click" />
+                <s:PageHeader Title="Atajos" Subtitle="Prefijos de búsqueda y atajos de teclado." Glyph="&#xE765;" Category="Sistema" />
+                <ui:Button Grid.Column="1" x:Name="ResetAll" Content="Restablecer todo" VerticalAlignment="Center" Margin="0,0,0,16" Click="ResetAll_Click" />
             </Grid>
 
             <TextBlock Text="Prefijos de búsqueda" Style="{StaticResource GroupHeader}" />

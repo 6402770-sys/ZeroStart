@@ -78,7 +78,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Apps y categorías" Style="{StaticResource PageTitle}" />
+        <s:PageHeader Title="Apps y categorías" Subtitle="Ordená, renombrá y ocultá apps y categorías." Glyph="&#xE71D;" Category="Desarrollo" />
         <TextBlock Grid.Row="1" Style="{StaticResource Secondary}" Margin="0,8,0,12" TextWrapping="Wrap"
                    Text="Ordená y ocultá las categorías del Inicio. Arrastrá una app sobre una categoría para moverla." />
 

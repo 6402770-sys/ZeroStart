@@ -12,7 +12,7 @@
         </ResourceDictionary>
     </Page.Resources>
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
-            <TextBlock Text="General" Style="{StaticResource PageTitle}" />
+            <s:PageHeader Title="General" Subtitle="Cómo y cuándo se abre ZeroStart." Glyph="&#xE713;" Category="Accesorios" />
 
             <TextBlock Text="Abrir ZeroStart" Style="{StaticResource GroupHeader}" />
             <s:SettingCard Title="Abrir con la tecla Windows" Description="Tocá la tecla Windows para abrir ZeroStart en lugar del menú Inicio.">
