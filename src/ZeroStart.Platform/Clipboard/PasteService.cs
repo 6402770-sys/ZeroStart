@@ -3,6 +3,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
 using ZeroStart.Core.Clipboard;
+using ZeroStart.Platform.Input;
 using ZeroStart.Platform.Windowing;
 
 namespace ZeroStart.Platform.Clipboard;
@@ -64,6 +65,19 @@ public sealed class PasteService : IPasteService
             finally { ClipboardNative.Close(); }
         });
 
+    /// <summary>
+    /// Pega en la ventana en primer plano sin tocar el foco. Si <paramref name="restoreOriginal"/>, el portapapeles
+    /// previo se restaura ~400 ms después. Ctrl+V va marcado como evento propio (el hook no lo procesa).
+    /// </summary>
+    public async Task PasteTextToForegroundAsync(string text, bool restoreOriginal = false, Action? beforePaste = null)
+    {
+        var snap = await WriteAsync(() => ClipboardNative.WriteText(text), restoreOriginal);
+        try { beforePaste?.Invoke(); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("beforePaste: " + ex.GetType().Name); }
+        SendCtrlV();
+        await RestoreAsync(snap);
+    }
+
     private async Task PasteAsync(Func<bool> write, bool restoreOriginal)
     {
         var snap = await WriteAsync(write, restoreOriginal);
@@ -74,22 +88,24 @@ public sealed class PasteService : IPasteService
         if (!await WaitForFocusAsync(target)) return;
         await Task.Delay(FocusSettleMs);
         SendCtrlV();
+        await RestoreAsync(snap);
+    }
 
-        if (restoreOriginal && snap is not null)
+    private static async Task RestoreAsync(ClipboardNative.Snapshot? snap)
+    {
+        if (snap is null) return;
+        await Task.Delay(RestoreDelayMs);
+        await Task.Run(() =>
         {
-            await Task.Delay(RestoreDelayMs);
-            await Task.Run(() =>
+            if (!ClipboardNative.OpenWithRetry(0)) return;
+            try
             {
-                if (!ClipboardNative.OpenWithRetry(0)) return;
-                try
-                {
-                    ClipboardNative.Empty();
-                    ClipboardNative.MarkInternal();
-                    ClipboardNative.WriteSnapshot(snap);
-                }
-                finally { ClipboardNative.Close(); }
-            });
-        }
+                ClipboardNative.Empty();
+                ClipboardNative.MarkInternal();
+                ClipboardNative.WriteSnapshot(snap);
+            }
+            finally { ClipboardNative.Close(); }
+        });
     }
 
     /// <summary>Espera acotada (no es polling en reposo) a que el foco llegue a la ventana destino.</summary>
@@ -133,6 +149,7 @@ public sealed class PasteService : IPasteService
             inputs[i] = default;
             inputs[i].type = INPUT_TYPE.INPUT_KEYBOARD;
             inputs[i].ki.wVk = seq[i].Key;
+            inputs[i].ki.dwExtraInfo = KeyboardHook.InjectedMarker; // evento propio: el hook (Win/snippets) lo ignora
             inputs[i].ki.dwFlags = seq[i].Up ? KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP : 0;
         }
         PInvoke.SendInput(4, inputs, sizeof(INPUT));

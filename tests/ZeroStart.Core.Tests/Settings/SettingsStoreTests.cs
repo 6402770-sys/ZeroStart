@@ -116,4 +116,35 @@ public sealed class SettingsStoreTests : IDisposable
         store.Current.Pinned.Should().HaveCount(40);
         new SettingsStore(FilePath).Load().Pinned.Should().HaveCount(40);
     }
+
+    [Fact]
+    public void OldFileWithoutSnippetOptions_LoadsWithDefaults()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """
+            { "snippets": [ { "name": "Correo", "keyword": ";mail", "text": "a@b.c" } ], "pinned": ["x"] }
+            """);
+        var s = new SettingsStore(FilePath).Load();
+        s.Snippets.Should().ContainSingle().Which.Keyword.Should().Be(";mail");
+        s.Pinned.Should().Equal("x");
+        s.SnippetOptions.Should().NotBeNull();
+        s.SnippetOptions.AutoExpand.Should().BeTrue();
+        s.SnippetOptions.ExcludedApps.Should().Equal("KeePassXC.exe", "1Password.exe", "Bitwarden.exe");
+    }
+
+    [Fact]
+    public void SnippetOptions_PartialObject_KeepsOtherDefaults_AndRoundtrips()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "snippetOptions": { "autoExpand": false } }""");
+        var store = new SettingsStore(FilePath);
+        var s = store.Load();
+        s.SnippetOptions.AutoExpand.Should().BeFalse();
+        s.SnippetOptions.ExcludedApps.Should().Contain("KeePassXC.exe");
+
+        store.Update(x => x with { SnippetOptions = new SnippetOptions { AutoExpand = true, ExcludedApps = ["a.exe"] } });
+        var again = new SettingsStore(FilePath).Load();
+        again.SnippetOptions.AutoExpand.Should().BeTrue();
+        again.SnippetOptions.ExcludedApps.Should().Equal("a.exe");
+    }
 }

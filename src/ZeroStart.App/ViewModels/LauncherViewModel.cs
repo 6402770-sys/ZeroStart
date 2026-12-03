@@ -5,6 +5,7 @@ using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Commands;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Snippets;
 using ZeroStart.Platform.Identity;
 
 namespace ZeroStart.App.ViewModels;
@@ -590,7 +591,8 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     private void RunConfirmed(ActionVm a)
     {
-        if (a.ResultId is { } id && a.Section != SearchSections.Calculator && a.Section != ClipboardProvider.SectionName)
+        if (a.ResultId is { } id && a.Section != SearchSections.Calculator && a.Section != ClipboardProvider.SectionName
+            && a.Section != SnippetsProvider.SectionName)
         {
             if (_backend.Ready.IsCompletedSuccessfully) _backend.Ready.Result.Frecency.Record(id);
             else _ = _backend.Ready.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result.Frecency.Record(id); });

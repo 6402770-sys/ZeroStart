@@ -91,3 +91,11 @@ src/ZeroStart.Platform/Windows/WindowService.cs — IWindowService sobre WindowE
 src/ZeroStart.Platform/Windows/WindowHotkeys.cs — registra WindowsSettings.Hotkeys (ids ≥100) en GlobalHotkeyService; actúa sobre la ventana en primer plano fuera del hook
 tests/ZeroStart.Core.Tests/Windows/ — tests de geometría de layouts y de los dos providers (fake de IWindowService)
 tests/ZeroStart.Core.Tests/Input/HotkeyParseTests.cs — Hotkey.TryParse/ToString (ida y vuelta)
+src/ZeroStart.Core/Snippets/SnippetTemplate.cs — Expand: {date} (fecha corta de la cultura), {time} (HH:mm), {clipboard} (getter lazy), {{ }} escapan, desconocidos literales
+src/ZeroStart.Core/Snippets/SnippetMatcher.cs — buffer acotado (64) + TryMatch por sufijo ordinal, frontera de palabra y keyword más larga (puro)
+src/ZeroStart.Core/Snippets/SnippetCrud.cs — validación (keyword 2–32, sin espacios, única) y Add/Update/Remove que devuelven AppSettings nuevo o error en español
+src/ZeroStart.Core/Snippets/SnippetsProvider.cs — provider "snippets" (prefijo "!"): 30/3 resultados, fuzzy nombre+keyword, acciones Pegar (restoreOriginal)/Copiar
+src/ZeroStart.Platform/Input/KeyEvent.cs — KeyEvent (struct crudo del hook) e IKeyEventSink (sink opcional del callback LL)
+src/ZeroStart.Platform/Input/SnippetExpander.cs — autoexpansión: cola SPSC desde el hook → hilo propio (ToUnicodeEx, modificadores, apps excluidas, contraseñas) → backspaces marcados + pegado en primer plano
+src/ZeroStart.Platform/Clipboard/ClipboardText.cs — lectura puntual del texto del portapapeles (placeholder {clipboard})
+tests/ZeroStart.Core.Tests/Snippets/ — tests de plantilla, matcher, CRUD y provider

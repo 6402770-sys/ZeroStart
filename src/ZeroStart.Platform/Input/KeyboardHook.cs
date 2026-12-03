@@ -27,6 +27,7 @@ public sealed unsafe class KeyboardHook : IDisposable
     private readonly WinTapStateMachine _machine;
     private readonly Action _onWinTap;
     private HHOOK _hook;
+    private volatile IKeyEventSink? _keySink;
     private volatile bool _disposed;
 
     /// <param name="onWinTap">Se invoca en el hilo del hook al soltar un toque solitario de Win. DEBE ser no bloqueante (p. ej. Dispatcher.BeginInvoke).</param>
@@ -42,6 +43,13 @@ public sealed unsafe class KeyboardHook : IDisposable
     {
         get => _machine.Enabled;
         set => _machine.Enabled = value;
+    }
+
+    /// <summary>Destino opcional de los eventos crudos (lo setea el SnippetExpander; null = desactivado).</summary>
+    internal IKeyEventSink? KeySink
+    {
+        get => _keySink;
+        set => _keySink = value;
     }
 
     /// <summary>Instala el hook en el hilo dedicado. Devuelve false si Windows lo rechaza.</summary>
@@ -88,6 +96,12 @@ public sealed unsafe class KeyboardHook : IDisposable
     {
         bool isDown = (k->flags & KBDLLHOOKSTRUCT_FLAGS.LLKHF_UP) == 0;
         bool own = (k->flags & KBDLLHOOKSTRUCT_FLAGS.LLKHF_INJECTED) != 0 && k->dwExtraInfo == InjectedMarker;
+
+        // Autoexpansión de snippets: con sink activo solo se copia un struct a una cola sin locks y se señaliza.
+        // Con sink null (AutoExpand apagado o sin snippets) el costo es una lectura de un campo.
+        var sink = _keySink;
+        if (sink is not null && !own)
+            sink.OnKey(new KeyEvent((ushort)k->vkCode, (ushort)k->scanCode, (uint)k->flags, k->time, isDown));
 
         var action = _machine.OnKey((ushort)k->vkCode, isDown, own, k->time, out bool fired);
         if (action == WinTapAction.PassAndInjectMask)

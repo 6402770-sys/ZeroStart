@@ -10,6 +10,7 @@ public sealed class ClipboardProviderTests : ClipboardTestBase
     {
         public List<string> Calls { get; } = [];
         public Task PasteTextAsync(string text, bool restoreOriginal = false) { Calls.Add("text:" + text); return Task.CompletedTask; }
+        public Task PasteTextToForegroundAsync(string text, bool restoreOriginal = false, Action? beforePaste = null) { Calls.Add("fg:" + text); return Task.CompletedTask; }
         public Task PasteImageAsync(string pngPath, bool restoreOriginal = false) { Calls.Add("image"); return Task.CompletedTask; }
         public Task PasteFilesAsync(IReadOnlyList<string> paths, bool restoreOriginal = false) { Calls.Add("files:" + paths.Count); return Task.CompletedTask; }
         public Task CopyAsync(ClipboardEntry entry) { Calls.Add("copy:" + entry.Id); return Task.CompletedTask; }

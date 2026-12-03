@@ -23,6 +23,7 @@ public sealed record AppSettings
     public WebSettings Web { get; set; } = new();
     public IReadOnlyList<Quicklink> Quicklinks { get; set; } = [];
     public IReadOnlyList<Snippet> Snippets { get; set; } = [];
+    public SnippetOptions SnippetOptions { get; set; } = new();
     public ClipboardSettings Clipboard { get; set; } = new();
     public WindowsSettings Windows { get; set; } = new();
 }
@@ -78,6 +79,15 @@ public sealed record WebSettings
 public sealed record Quicklink(string Name, string Keyword, string UrlTemplate);
 
 public sealed record Snippet(string Name, string Keyword, string Text);
+
+public sealed record SnippetOptions
+{
+    /// <summary>Expande la keyword mientras se tipea (hook global). Con false el hook no encola nada.</summary>
+    public bool AutoExpand { get; set; } = true;
+
+    /// <summary>Procesos (nombre de exe) en los que no se expande.</summary>
+    public IReadOnlyList<string> ExcludedApps { get; set; } = ["KeePassXC.exe", "1Password.exe", "Bitwarden.exe"];
+}
 
 public sealed record ClipboardSettings
 {

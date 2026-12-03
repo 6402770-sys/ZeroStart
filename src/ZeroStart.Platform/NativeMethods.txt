@@ -121,3 +121,9 @@ MonitorFromWindow
 EnumDisplayMonitors
 HWND_TOPMOST
 HWND_NOTOPMOST
+ToUnicodeEx
+GetKeyboardLayout
+GetKeyState
+GetAsyncKeyState
+GetGUIThreadInfo
+GUITHREADINFO

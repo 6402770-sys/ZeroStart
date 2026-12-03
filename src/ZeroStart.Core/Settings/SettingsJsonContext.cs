@@ -8,4 +8,5 @@ namespace ZeroStart.Core.Settings;
     ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip,
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(SnippetOptions))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;

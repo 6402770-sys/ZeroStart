@@ -10,6 +10,7 @@ using ZeroStart.Core.Files;
 using ZeroStart.Core.Icons;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Snippets;
 using ZeroStart.Core.Storage;
 using ZeroStart.Core;
 using ZeroStart.Core.Input;
@@ -33,6 +34,7 @@ public partial class App : Application
     private KeyboardHook? _keyboardHook;
     private GlobalHotkeyService? _hotkeys;
     private ClipboardListener? _clipboardListener;
+    private SnippetExpander? _snippetExpander;
 
     private const int AlternateHotkeyId = 1;
 
@@ -124,6 +126,8 @@ public partial class App : Application
         sc.AddSingleton<ISearchProvider>(sp => new WindowsProvider(sp.GetRequiredService<IWindowService>()));
         sc.AddSingleton<ISearchProvider>(sp => new WindowCommandsProvider(sp.GetRequiredService<IWindowService>(),
             () => sp.GetRequiredService<PreviousWindowTracker>().Hwnd));
+        sc.AddSingleton<ISearchProvider>(sp => new SnippetsProvider(sp.GetRequiredService<SettingsStore>(),
+            sp.GetRequiredService<IPasteService>(), sp.GetRequiredService<IClipboardWriter>(), ClipboardText.Read));
         sc.AddSingleton<ISearchProvider>(sp => new QuicklinksProvider(sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<IClipboardWriter>()));
         sc.AddSingleton<ISearchProvider>(sp => new WebSearchProvider(sp.GetRequiredService<SettingsStore>(),
@@ -179,10 +183,16 @@ public partial class App : Application
         var winHotkeys = new WindowHotkeys(_hotkeys, _services!.GetRequiredService<IWindowService>());
         winHotkeys.Apply(settings.Current.Windows);
         settings.Changed += s => winHotkeys.Apply(s.Windows);
+
+        // Autoexpansión de snippets: el expander activa/desactiva el sink del hook según los settings.
+        _snippetExpander = new SnippetExpander(_keyboardHook, _services!.GetRequiredService<IPasteService>());
+        _snippetExpander.Apply(settings.Current);
+        settings.Changed += _snippetExpander.Apply;
     }
 
     private void StopInput()
     {
+        _snippetExpander?.Dispose();
         _hotkeys?.Dispose();
         _keyboardHook?.Dispose();
         _hookThread?.Dispose();
