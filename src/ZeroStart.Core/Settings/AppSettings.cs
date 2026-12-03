@@ -1,0 +1,94 @@
+namespace ZeroStart.Core.Settings;
+
+/// <summary>
+/// Árbol de configuración del usuario. Todas las propiedades tienen default, así un settings.json viejo o
+/// parcial se completa solo. Se trata como inmutable: se modifica con <c>with</c> vía SettingsStore.Update. (Usa set y no init: el source generator de System.Text.Json asigna null a los init faltantes en vez de conservar el default.)
+/// </summary>
+public sealed record AppSettings
+{
+    public GeneralSettings General { get; set; } = new();
+
+    /// <summary>Ids de items anclados, en orden.</summary>
+    public IReadOnlyList<string> Pinned { get; set; } = [];
+
+    /// <summary>itemId → nombre de categoría elegido por el usuario.</summary>
+    public IReadOnlyDictionary<string, string> CategoryOverrides { get; set; } = new Dictionary<string, string>();
+
+    public IReadOnlyList<string> HiddenCategories { get; set; } = [];
+
+    /// <summary>Orden de categorías; las que no figuran van al final en su orden por defecto.</summary>
+    public IReadOnlyList<string> CategoryOrder { get; set; } = [];
+
+    public FilesSettings Files { get; set; } = new();
+    public WebSettings Web { get; set; } = new();
+    public IReadOnlyList<Quicklink> Quicklinks { get; set; } = [];
+    public IReadOnlyList<Snippet> Snippets { get; set; } = [];
+    public ClipboardSettings Clipboard { get; set; } = new();
+    public WindowsSettings Windows { get; set; } = new();
+}
+
+public sealed record GeneralSettings
+{
+    public bool WinKeyEnabled { get; set; } = true;
+    public string AlternateHotkey { get; set; } = "Alt+Space";
+    public bool LaunchAtStartup { get; set; } = true;
+
+    /// <summary>"System", "Light" o "Dark".</summary>
+    public string Theme { get; set; } = "System";
+}
+
+public sealed record FilesSettings
+{
+    /// <summary>Acepta variables de entorno (ej. %USERPROFILE%); usar <see cref="ResolveIndexedFolders"/>.</summary>
+    public IReadOnlyList<string> IndexedFolders { get; set; } = ["%USERPROFILE%"];
+
+    /// <summary>Nombres de carpeta/archivo que el indexador omite.</summary>
+    public IReadOnlyList<string> Exclusions { get; set; } = ["AppData", "node_modules", ".git", "bin", "obj"];
+
+    /// <summary>Expande variables de entorno en tiempo de ejecución y descarta entradas vacías.</summary>
+    public IReadOnlyList<string> ResolveIndexedFolders()
+    {
+        var result = new List<string>(IndexedFolders.Count);
+        foreach (var f in IndexedFolders)
+        {
+            if (string.IsNullOrWhiteSpace(f)) continue;
+            result.Add(Environment.ExpandEnvironmentVariables(f.Trim()));
+        }
+        return result;
+    }
+}
+
+public sealed record WebEngine(string Name, string UrlTemplate, string? Keyword = null);
+
+public sealed record WebSettings
+{
+    /// <summary>UrlTemplate usa el marcador {query}.</summary>
+    public IReadOnlyList<WebEngine> Engines { get; set; } =
+    [
+        new("Google", "https://www.google.com/search?q={query}"),
+        new("DuckDuckGo", "https://duckduckgo.com/?q={query}"),
+        new("Bing", "https://www.bing.com/search?q={query}"),
+        new("YouTube", "https://www.youtube.com/results?search_query={query}", "yt"),
+        new("GitHub", "https://github.com/search?q={query}", "gh"),
+    ];
+
+    public string DefaultEngine { get; set; } = "Google";
+}
+
+public sealed record Quicklink(string Name, string Keyword, string UrlTemplate);
+
+public sealed record Snippet(string Name, string Keyword, string Text);
+
+public sealed record ClipboardSettings
+{
+    public bool Enabled { get; set; } = true;
+    public int MaxEntries { get; set; } = 500;
+    public int MaxDays { get; set; } = 30;
+    public IReadOnlyList<string> ExcludedApps { get; set; } = ["KeePassXC.exe", "1Password.exe", "Bitwarden.exe"];
+}
+
+public sealed record WindowsSettings
+{
+    /// <summary>commandId → hotkey (ej. "Ctrl+Alt+Left"). Vacío por defecto.</summary>
+    public IReadOnlyDictionary<string, string> Hotkeys { get; set; } = new Dictionary<string, string>();
+}

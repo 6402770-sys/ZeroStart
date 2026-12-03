@@ -1,0 +1,108 @@
+using Microsoft.Data.Sqlite;
+
+namespace ZeroStart.Core.Storage;
+
+/// <summary>
+/// Fábrica de conexiones SQLite de vida corta (una por operación, sin pooling: al cerrar se libera el archivo y
+/// la memoria). La primera apertura aplica las migraciones pendientes.
+/// </summary>
+public sealed class Database
+{
+    private readonly string _connectionString;
+    private readonly IReadOnlyList<Migration> _migrations;
+    private readonly object _gate = new();
+    private volatile bool _migrated;
+
+    public Database() : this(AppPaths.DatabaseFile) { }
+
+    public Database(string path, IReadOnlyList<Migration>? migrations = null)
+    {
+        Path = path;
+        _migrations = migrations ?? Migrations.All;
+        _connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false,
+            ForeignKeys = true,
+        }.ToString();
+    }
+
+    public string Path { get; }
+
+    /// <summary>Abre una conexión nueva con los PRAGMAs aplicados. El llamador la dispone.</summary>
+    public SqliteConnection Open()
+    {
+        if (!_migrated) Migrate();
+        return OpenRaw();
+    }
+
+    private SqliteConnection OpenRaw()
+    {
+        string? dir = System.IO.Path.GetDirectoryName(Path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        var conn = new SqliteConnection(_connectionString);
+        try
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-2000; " +
+                "PRAGMA mmap_size=0; PRAGMA temp_store=MEMORY; PRAGMA foreign_keys=ON;";
+            cmd.ExecuteNonQuery();
+            return conn;
+        }
+        catch
+        {
+            conn.Dispose();
+            throw;
+        }
+    }
+
+    private void Migrate()
+    {
+        lock (_gate)
+        {
+            if (_migrated) return;
+            using var conn = OpenRaw();
+
+            using (var create = conn.CreateCommand())
+            {
+                create.CommandText =
+                    "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)";
+                create.ExecuteNonQuery();
+            }
+
+            long current;
+            using (var q = conn.CreateCommand())
+            {
+                q.CommandText = "SELECT COALESCE(MAX(version), 0) FROM schema_version";
+                current = (long)q.ExecuteScalar()!;
+            }
+
+            foreach (var m in _migrations.OrderBy(x => x.Version))
+            {
+                if (m.Version <= current) continue;
+                using var tx = conn.BeginTransaction();
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.Transaction = tx;
+                    cmd.CommandText = m.Sql;
+                    cmd.ExecuteNonQuery();
+                }
+                using (var ins = conn.CreateCommand())
+                {
+                    ins.Transaction = tx;
+                    ins.CommandText = "INSERT INTO schema_version(version, applied_at) VALUES ($v, $t)";
+                    ins.Parameters.AddWithValue("$v", m.Version);
+                    ins.Parameters.AddWithValue("$t", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                    ins.ExecuteNonQuery();
+                }
+                tx.Commit();
+                current = m.Version;
+            }
+            _migrated = true;
+        }
+    }
+}

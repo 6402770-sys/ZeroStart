@@ -32,7 +32,7 @@ secciones y tarjeta de calculadora), panel de acciones Ctrl+K, footer con usuari
 completa por teclado. MVVM (`LauncherViewModel`) contra `ISearchEngine`, con un provider fake para probar.
 **Verifica:** build; captura de la vista Inicio y de Resultados; la navegación por teclado funciona.
 
-### [ ] T4 · Motor de búsqueda, ranking y storage · careful
+### [x] T4 · Motor de búsqueda, ranking y storage · careful
 `Core/Search/SearchEngine` (paralelo, debounce, cancelación, merge por sección, fallback), `FuzzyMatcher` (score
 de SPEC §Ranking), `FrecencyStore`, `Core/Storage/Database` (SQLite WAL, migraciones versionadas) y
 `SettingsStore` (JSON atómico, defaults, evento Changed).
@@ -104,3 +104,5 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T1: se agregó una guarda de 300 ms en `Toggle()` para que el clic en el tray no cierre y reabra la ventana.
 - T2: el callback del hook es `[UnmanagedCallersOnly]` estático (CsWin32 genera HOOKPROC como puntero), con una única instancia activa. `Foreground` se renombró a `ForegroundWindow` porque chocaba con `Window.Foreground`. Agregué detección de Win-up perdido (Win+L): si pasan más de 1,5 s sin eventos de Win, el siguiente Win-down arranca un gesto limpio.
 - T2, pendiente de verificar en vivo: Win+E, Win+D, Win+Shift+S, Win+Tab y RWin (cubiertos por tests unitarios, no probados en vivo).
+- T4: `SearchEngine` espera a todos los providers antes de devolver (no hay resultados progresivos). Alcanza porque los providers lentos solo hacen consultas con LIMIT. Si archivos o portapapeles superan 16 ms, se pasa a resultados por provider (T8/T9). El debounce de 30 ms y la cancelación los hace el ViewModel (T3).
+- T4: Frecencia guardada como suma acumulada con el último timestamp (O(1)). Settings con `{get;set;}` por la source-gen. El `FrecencyStore` carga en el constructor, así que se crea fuera del hilo UI.

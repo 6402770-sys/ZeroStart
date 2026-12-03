@@ -10,4 +10,24 @@ public sealed record SearchResult(
     double Score,
     IReadOnlyList<ResultAction> Actions);
 
-public sealed record SearchResults(IReadOnlyList<SearchResult> Items);
+/// <summary>Sección ordenada de resultados (nombre visible + items).</summary>
+public sealed record SearchSection(string Name, IReadOnlyList<SearchResult> Items);
+
+/// <summary>
+/// Resultado del motor: secciones en orden de presentación y lista plana (concatenación de los items de las
+/// secciones, en el mismo orden; es la que recorren las flechas arriba/abajo).
+/// </summary>
+public sealed record SearchResults(IReadOnlyList<SearchSection> Sections)
+{
+    public static SearchResults Empty { get; } = new([]);
+
+    public IReadOnlyList<SearchResult> Items { get; } = Flatten(Sections);
+
+    private static IReadOnlyList<SearchResult> Flatten(IReadOnlyList<SearchSection> sections)
+    {
+        if (sections.Count == 0) return [];
+        var list = new List<SearchResult>();
+        foreach (var s in sections) list.AddRange(s.Items);
+        return list;
+    }
+}

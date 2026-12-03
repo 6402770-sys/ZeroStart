@@ -1,0 +1,119 @@
+using FluentAssertions;
+using ZeroStart.Core.Settings;
+
+namespace ZeroStart.Core.Tests.Settings;
+
+public sealed class SettingsStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "zs-set-" + Guid.NewGuid().ToString("N"));
+    private string FilePath => Path.Combine(_dir, "settings.json");
+
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+    [Fact]
+    public void Missing_ReturnsDefaults_WithoutWriting()
+    {
+        var store = new SettingsStore(FilePath);
+        var s = store.Load();
+        File.Exists(FilePath).Should().BeFalse();
+        s.General.WinKeyEnabled.Should().BeTrue();
+        s.General.AlternateHotkey.Should().Be("Alt+Space");
+        s.General.LaunchAtStartup.Should().BeTrue();
+        s.General.Theme.Should().Be("System");
+        s.Web.DefaultEngine.Should().Be("Google");
+        s.Web.Engines.Select(e => e.Name).Should().Equal("Google", "DuckDuckGo", "Bing", "YouTube", "GitHub");
+        s.Web.Engines.Single(e => e.Name == "YouTube").Keyword.Should().Be("yt");
+        s.Web.Engines.Single(e => e.Name == "GitHub").Keyword.Should().Be("gh");
+        s.Files.Exclusions.Should().Equal("AppData", "node_modules", ".git", "bin", "obj");
+        s.Files.ResolveIndexedFolders().Should().Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        s.Clipboard.Should().BeEquivalentTo(new ClipboardSettings());
+        s.Clipboard.MaxEntries.Should().Be(500);
+        s.Clipboard.MaxDays.Should().Be(30);
+        s.Clipboard.ExcludedApps.Should().Contain("KeePassXC.exe");
+        s.Windows.Hotkeys.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Roundtrip_PreservesEverything_AndIsIndentedCamelCase()
+    {
+        var store = new SettingsStore(FilePath);
+        var changed = new List<AppSettings>();
+        store.Changed += changed.Add;
+
+        var saved = store.Update(s => s with
+        {
+            General = s.General with { Theme = "Dark", WinKeyEnabled = false },
+            Pinned = ["a", "b"],
+            CategoryOverrides = new Dictionary<string, string> { ["x"] = "Juegos" },
+            HiddenCategories = ["Otros"],
+            CategoryOrder = ["Juegos", "Desarrollo"],
+            Quicklinks = [new Quicklink("Mapas", "map", "https://maps/{query}")],
+            Snippets = [new Snippet("Mail", ";mail", "a@b.c")],
+            Windows = new WindowsSettings { Hotkeys = new Dictionary<string, string> { ["left"] = "Ctrl+Alt+Left" } },
+        });
+        changed.Should().ContainSingle().Which.Should().BeSameAs(saved);
+
+        string json = File.ReadAllText(FilePath);
+        json.Should().Contain("\"winKeyEnabled\": false").And.Contain("\n");
+
+        var loaded = new SettingsStore(FilePath).Load();
+        loaded.General.Theme.Should().Be("Dark");
+        loaded.General.WinKeyEnabled.Should().BeFalse();
+        loaded.Pinned.Should().Equal("a", "b");
+        loaded.CategoryOverrides.Should().Equal(new Dictionary<string, string> { ["x"] = "Juegos" });
+        loaded.HiddenCategories.Should().Equal("Otros");
+        loaded.CategoryOrder.Should().Equal("Juegos", "Desarrollo");
+        loaded.Quicklinks.Should().Equal(saved.Quicklinks);
+        loaded.Snippets.Should().Equal(saved.Snippets);
+        loaded.Windows.Hotkeys["left"].Should().Be("Ctrl+Alt+Left");
+        loaded.Web.Engines.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public void PartialFile_FillsMissingWithDefaults()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "general": { "theme": "Light" } }""");
+        var s = new SettingsStore(FilePath).Load();
+        s.General.Theme.Should().Be("Light");
+        s.General.AlternateHotkey.Should().Be("Alt+Space");
+        s.Clipboard.MaxEntries.Should().Be(500);
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("")]
+    [InlineData("null")]
+    public void Corrupt_IsRenamed_AndDefaultsUsed(string content)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, content);
+        var store = new SettingsStore(FilePath);
+        var s = store.Load();
+
+        s.Should().BeEquivalentTo(new AppSettings());
+        File.Exists(FilePath).Should().BeFalse();
+        Directory.GetFiles(_dir, "settings.corrupt-*.json").Should().ContainSingle()
+            .Which.Should().Match("*settings.corrupt-*.json");
+        File.ReadAllText(Directory.GetFiles(_dir, "settings.corrupt-*.json")[0]).Should().Be(content);
+    }
+
+    [Fact]
+    public void Save_IsAtomic_LeavesNoTempFile_AndOverwrites()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new AppSettings());
+        store.Update(s => s with { Pinned = ["z"] });
+        Directory.GetFiles(_dir).Select(Path.GetFileName).Should().Equal("settings.json");
+        new SettingsStore(FilePath).Load().Pinned.Should().Equal("z");
+    }
+
+    [Fact]
+    public void ConcurrentUpdates_AreNotLost()
+    {
+        var store = new SettingsStore(FilePath);
+        Parallel.For(0, 40, i => store.Update(s => s with { Pinned = [.. s.Pinned, i.ToString()] }));
+        store.Current.Pinned.Should().HaveCount(40);
+        new SettingsStore(FilePath).Load().Pinned.Should().HaveCount(40);
+    }
+}

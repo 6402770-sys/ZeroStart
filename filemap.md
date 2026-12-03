@@ -31,3 +31,11 @@ src/ZeroStart.Platform/Input/KeyboardHook.cs — WH_KEYBOARD_LL: detecta el toqu
 src/ZeroStart.Platform/Input/GlobalHotkeyService.cs — RegisterHotKey por id con callback (reutilizable para ventanas)
 src/ZeroStart.Platform/Windowing/ForegroundWindow.cs — ForceForeground con fallback AttachThreadInput
 tests/ZeroStart.Core.Tests/Input/ — tests de WinTapStateMachine
+src/ZeroStart.Core/Search/Query.cs — Query.Parse, SearchPrefixes (>, /, =, "cb ", "w ", !), SearchSections
+src/ZeroStart.Core/Search/FuzzyMatcher.cs — PreparedText (normalizado una vez) + Score sin allocations
+src/ZeroStart.Core/Search/FrecencyStore.cs — frecencia (suma con decaimiento de 7 días) en memoria + SQLite
+src/ZeroStart.Core/Search/SearchEngine.cs — providers en paralelo, ranking, merge por secciones, mejor coincidencia
+src/ZeroStart.Core/Storage/Database.cs — conexiones SQLite (pragmas de bajo consumo) y migraciones al abrir
+src/ZeroStart.Core/Storage/Migrations.cs — lista versionada de migraciones: agregar al final, nunca editar las existentes
+src/ZeroStart.Core/Settings/ — AppSettings (árbol de defaults), SettingsStore (JSON atómico, Changed), JSON source-gen
+tests/ZeroStart.Core.Tests/{Search,Storage,Settings}/ — tests del motor, storage y settings (FakeProvider para tests)
