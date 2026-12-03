@@ -8,7 +8,7 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 - Flujo /savvy-flow: el orquestador revisa y los workers savvy-* implementan (máximo 2 en paralelo, sin compartir archivos).
 
 ## Hecho (commits)
-T1 scaffold · T2 hook de Win · T3 UI · T4 motor de búsqueda · T5 apps reales, íconos e integración · T6 calculadora · T7 comandos, web y quicklinks · T8 indexador de archivos · arreglo del fuzzy · T9 portapapeles · T10 ventanas (ver PLAN § Decisiones). T11 snippets implementado (sin commit aún, pendiente de revisión). 558 tests en verde, Release sin warnings.
+T1 scaffold · T2 hook de Win · T3 UI · T4 motor de búsqueda · T5 apps reales, íconos e integración · T6 calculadora · T7 comandos, web y quicklinks · T8 indexador de archivos · arreglo del fuzzy · T9 portapapeles · T10 ventanas · T11 snippets (ver PLAN § Decisiones). 558 tests en verde, Release sin warnings.
 
 ## Próximo paso (en este orden)
 1. T12 settings (medium). 2. T13 arranque, onboarding, publish y README.
