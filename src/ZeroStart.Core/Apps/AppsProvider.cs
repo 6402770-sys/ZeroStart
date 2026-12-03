@@ -88,7 +88,8 @@ public sealed class AppsProvider : ISearchProvider
             actions.Add(new("Abrir ubicación del archivo", new Shortcut(true, false, false, "O"),
                 _ => launcher.OpenLocationAsync(app)));
         }
-        actions.Add(new("Desinstalar", null, _ => launcher.UninstallAsync(app)));
+        // Destructive: en MSIX queda segunda (Ctrl+Enter), así pide confirmación en vez de ejecutarse directo.
+        actions.Add(new("Desinstalar", null, _ => launcher.UninstallAsync(app), Destructive: true));
         return actions;
     }
 }

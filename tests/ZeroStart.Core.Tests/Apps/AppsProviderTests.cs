@@ -102,7 +102,7 @@ public class AppsProviderTests : IDisposable
         a[0].Shortcut.Should().BeNull();
         a[1].Shortcut.Should().Be(new Shortcut(true, true, false, "Enter"));
         a[2].Shortcut.Should().Be(new Shortcut(true, false, false, "O"));
-        a.Any(x => x.Destructive).Should().BeFalse();
+        a.Where(x => x.Destructive).Select(x => x.Title).Should().Equal("Desinstalar");
 
         foreach (var x in a) await x.Execute(new ActionContext());
         l.Calls.Should().Equal("open:7-Zip", "admin:7-Zip", "loc:7-Zip", "uninstall:7-Zip");
