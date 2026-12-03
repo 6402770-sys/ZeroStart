@@ -1,0 +1,104 @@
+# ZeroStart: plan
+
+Estado: `[ ]` pendiente · `[~]` en curso · `[x]` aceptada. Tiers: savvy-light / medium / careful / heavy.
+Cada tarea referencia [SPEC.md](SPEC.md); los workers actualizan `filemap.md` cuando agregan o mueven archivos.
+
+## Orden
+T1 → (T2 ∥ T4) → T3 → (T5, T6, T7) → (T8, T9, T10) → T11 → T12 → T13
+
+---
+
+### [x] T1 · Scaffold · medium
+Solución `ZeroStart.sln` con `src/ZeroStart.App` (WPF, WinExe), `src/ZeroStart.Core` (classlib),
+`src/ZeroStart.Platform` (classlib, CsWin32) y `tests/ZeroStart.Core.Tests` (xUnit), con los paquetes de SPEC §Stack.
+Incluye `Directory.Build.props` (nullable, warnings como errores en Release, LangVersion latest) y el contrato de
+búsqueda de SPEC §Modelo de búsqueda en `Core/Search/` (solo interfaces y records, sin lógica). Ajustes de GC y
+ReadyToRun de SPEC §Presupuesto. App: DI con `ServiceCollection` (sin Generic Host), instancia única (mutex + named pipe para "mostrar"), ventana `LauncherWindow` vacía con Mica creada oculta,
+ícono en el tray (mostrar, settings, salir) y `AppPaths` (`%LOCALAPPDATA%\ZeroStart`).
+**Verifica:** `dotnet build` y `dotnet test` en verde; la app arranca, aparece el tray y una segunda instancia sale sola.
+
+### [ ] T2 · Hook de teclado y tecla Win · careful
+`Platform/Input/KeyboardHook` (WH_KEYBOARD_LL en un hilo dedicado con message loop, callback < 1 ms, eventos
+despachados fuera del hook). `WinKeyInterceptor`: Win sola (down→up sin otra tecla) → se inyecta la máscara VK 0xE8
+y se dispara `Activated`. Win+cualquier tecla pasa intacta. Ignora input inyectado propio (LLKHF_INJECTED + extra
+info marcador). `GlobalHotkeyService` para el atajo alternativo (RegisterHotKey) con hotkeys de ventanas a futuro.
+Se apaga con setting. Unhook garantizado al salir. Ver RESEARCH §Hotkeys.
+**Verifica:** manual: Win abre/cierra, Win+E, Win+D, Win+Shift+S siguen andando y el Inicio de Windows no aparece. Tests unitarios de la máquina de estados del interceptor (pura, sin hook).
+
+### [ ] T3 · Ventana launcher y vistas · medium
+UI según SPEC §Diseño y los mockups aprobados: posicionamiento sobre la barra de tareas del monitor del cursor,
+animación, SearchBox, vista Inicio (anclados, recientes, categorías), vista Resultados (lista virtualizada con
+secciones y tarjeta de calculadora), panel de acciones Ctrl+K, footer con usuario y menú de energía, y navegación
+completa por teclado. MVVM (`LauncherViewModel`) contra `ISearchEngine`, con un provider fake para probar.
+**Verifica:** build; captura de la vista Inicio y de Resultados; la navegación por teclado funciona.
+
+### [ ] T4 · Motor de búsqueda, ranking y storage · careful
+`Core/Search/SearchEngine` (paralelo, debounce, cancelación, merge por sección, fallback), `FuzzyMatcher` (score
+de SPEC §Ranking), `FrecencyStore`, `Core/Storage/Database` (SQLite WAL, migraciones versionadas) y
+`SettingsStore` (JSON atómico, defaults, evento Changed).
+**Verifica:** tests del fuzzy (casos: "vsc", "code", acentos, mayúsculas), de frecencia, de cancelación y de
+migraciones.
+
+### [ ] T5 · Provider de apps y categorías · medium
+`Platform/Shell/AppsFolderEnumerator` (IShellItem + PKEY_AppUserModel_ID, destino y ruta del exe),
+`IconService` (IShellItemImageFactory, caché PNG), `AppLauncher` (abrir, admin, ubicación, desinstalar vía
+ms-settings:appsfeatures), `AppsProvider`, `CategoryResolver` (SPEC §Categorías + `categories.json`
+embebido), anclados en settings. Refresco ante cambios (watch de las carpetas del Start Menu y evento de
+paquetes MSIX). Ver RESEARCH §Apps.
+**Verifica:** lista ≥ las apps del Inicio de Windows; tests de `CategoryResolver`.
+
+### [ ] T6 · Calculadora · careful
+`Core/Calc/`: tokenizer y parser de descenso recursivo, precedencia y asociatividad, `^`, `%`, funciones,
+constantes, unidades (longitud, masa, temperatura, volumen, datos, tiempo, velocidad) con `to`/`in`, bases
+(`0x`, `0b`, `to hex`), y separador decimal por cultura (`,` en es-AR). `CalculatorProvider`.
+**Verifica:** ≥ 60 casos de test que incluyen errores y entradas que no son matemáticas (no deben mostrar resultado).
+
+### [ ] T7 · Comandos de sistema, web y quicklinks · medium
+`Platform/Power` (lock, sleep, hibernate, restart, shutdown, sign out, vaciar papelera), comandos `ms-settings:`
+más comunes, `SystemCommandsProvider` con confirmación en las destructivas, `WebSearchProvider` (fallback,
+motores configurables) y `QuicklinksProvider` (keyword + `{query}` url-encoded).
+**Verifica:** tests de expansión de quicklinks; manual: lock y vaciar papelera.
+
+### [ ] T8 · Indexador de archivos · careful
+`Core/Files/FileIndexer`: escaneo inicial en background con baja prioridad, exclusiones (AppData, node_modules,
+.git, bin/obj, ocultos/sistema), tabla `files` + `files_fts` (trigram), `FileSystemWatcher` con coalescing y
+re-escaneo diario. `FilesProvider` (prefijo `/`, y sin prefijo solo si la query tiene ≥ 3 caracteres) y
+acciones. Ver RESEARCH §Archivos.
+**Verifica:** tests con un árbol temporal (alta, baja, rename) y búsqueda < 50 ms sobre 200k filas.
+
+### [ ] T9 · Historial del portapapeles · medium
+`Platform/Clipboard/ClipboardListener` (AddClipboardFormatListener), captura de texto, imagen (PNG en disco) y
+lista de archivos, dedupe por hash, apps excluidas (por proceso dueño), retención. `PasteService` (restaurar foco a
+la ventana previa y SendInput Ctrl+V, restaurando el portapapeles original opcionalmente). `ClipboardProvider` con
+vista previa y fijado de entradas.
+**Verifica:** tests de retención y dedupe; manual: copiar texto o imagen y pegarlo desde el historial en el Bloc de notas.
+
+### [ ] T10 · Ventanas · medium
+`Platform/Windows/WindowEnumerator` (EnumWindows, filtra cloaked, tool y owner), `WindowArranger` (layouts sobre el
+work area con compensación de DWM frame bounds, siguiente monitor, topmost), `WindowsProvider` (cambiar a ventana)
+y `WindowCommandsProvider`. La ventana objetivo es la que estaba en primer plano antes de abrir ZeroStart. Ver
+RESEARCH §Ventanas.
+**Verifica:** tests de la geometría de layouts (pura); manual con 2 monitores si hay.
+
+### [ ] T11 · Snippets · careful
+Modelo y CRUD en settings, `SnippetsProvider` (pegar vía `PasteService`), `SnippetExpander` sobre el
+`KeyboardHook` de T2 (buffer, match de keyword, backspaces + pegado, placeholders, apps excluidas, no expandir
+en campos de contraseña si es detectable).
+**Verifica:** tests del matcher y los placeholders; manual: `;mail` en el Bloc de notas.
+
+### [ ] T12 · Ventana de configuración · medium
+Wpf.Ui `FluentWindow` + `NavigationView` con las páginas de SPEC F11, enlazadas a `SettingsStore`, con grabador de
+atajos y editores de categorías (drag de apps), snippets, quicklinks y carpetas indexadas.
+**Verifica:** cada setting persiste y se aplica en caliente.
+
+### [ ] T13 · Arranque, pulido y rendimiento · medium
+Iniciar con Windows (HKCU Run), primer arranque (onboarding de una pantalla con la opción "Usar tecla Win"),
+medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contained single-file, README.
+**Verifica:** métricas de SPEC §Definición de hecho medidas y anotadas.
+
+---
+
+## Decisiones (tomadas sin el usuario; revisar)
+- T1: tray con `WPF-UI.Tray` (ícono "Z" dibujado en código, hay que reemplazarlo por un .ico en T13). Mica con `Window` + `WindowChrome` + DWM, sin `FluentWindow`. Ventana ubicada en píxeles físicos según el DPI del monitor destino. `Microsoft.Extensions.DependencyInjection` fijado en 10.*.
+- T1: medición en reposo de 7,6 MB de working set y 67 MB de private bytes. Cumple, pero con poco margen en private bytes: lo vigilo en cada tarea.
+- T1: se agregó una guarda de 300 ms en `Toggle()` para que el clic en el tray no cierre y reabra la ventana.

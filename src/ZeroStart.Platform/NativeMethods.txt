@@ -1,0 +1,10 @@
+CreateMutex
+SetProcessWorkingSetSizeEx
+GetCurrentProcess
+DwmSetWindowAttribute
+GetCursorPos
+MonitorFromPoint
+GetMonitorInfo
+GetDpiForMonitor
+MONITORINFO
+SetWindowPos
