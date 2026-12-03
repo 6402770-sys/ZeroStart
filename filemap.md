@@ -80,3 +80,14 @@ src/ZeroStart.Platform/Clipboard/PasteService.cs — IPasteService: escribe, dev
 src/ZeroStart.Platform/Clipboard/PngReader.cs — lector mínimo de los PNG de PngWriter (RGBA, filtro 0) para volver a escribir imágenes al portapapeles
 src/ZeroStart.Platform/Windowing/PreviousWindowTracker.cs — HWND en primer plano antes de mostrar el launcher (lo usan PasteService y T10)
 tests/ZeroStart.Core.Tests/Clipboard/ — tests de ClipboardStore (dedupe, retención, búsqueda) y ClipboardProvider
+src/ZeroStart.Core/Windows/WindowLayouts.cs — geometría pura de layouts (mitades, tercios, centrar, siguiente monitor) con PxRect y FrameInsets del borde invisible
+src/ZeroStart.Core/Windows/IWindowService.cs — IWindowService (enumerar, aplicar layout, maximizar, cerrar, activar…) y WindowInfo; lo implementa Platform
+src/ZeroStart.Core/Windows/WindowCommandCatalog.cs — catálogo único de comandos de ventana (ids window.*, títulos, alias, glifo) para el provider y los atajos
+src/ZeroStart.Core/Windows/WindowsProvider.cs — provider "windows" (prefijo "w "): fuzzy sobre título+app, snapshot de 1,5 s por timestamp, acciones Cambiar/Maximizar/Cerrar
+src/ZeroStart.Core/Windows/WindowCommandsProvider.cs — comandos ">" que actúan sobre la ventana previa (PreviousWindowTracker); subtítulo "Ventana: {título}"
+src/ZeroStart.Platform/Windows/WindowEnumerator.cs — EnumWindows filtrado como Alt+Tab (visible, sin owner/toolwindow/cloaked, con título, sin el propio proceso) + exe y FileDescription cacheado
+src/ZeroStart.Platform/Windows/WindowArranger.cs — SetWindowPos con insets DWM, restaurar al rect previo, topmost, cerrar, activar, siguiente monitor (2 pasadas si cambia el DPI); ignora fallas UIPI
+src/ZeroStart.Platform/Windows/WindowService.cs — IWindowService sobre WindowEnumerator + WindowArranger (namespace ZeroStart.Platform.WindowManagement)
+src/ZeroStart.Platform/Windows/WindowHotkeys.cs — registra WindowsSettings.Hotkeys (ids ≥100) en GlobalHotkeyService; actúa sobre la ventana en primer plano fuera del hook
+tests/ZeroStart.Core.Tests/Windows/ — tests de geometría de layouts y de los dos providers (fake de IWindowService)
+tests/ZeroStart.Core.Tests/Input/HotkeyParseTests.cs — Hotkey.TryParse/ToString (ida y vuelta)

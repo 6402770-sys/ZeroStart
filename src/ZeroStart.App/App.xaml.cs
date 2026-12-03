@@ -14,10 +14,12 @@ using ZeroStart.Core.Storage;
 using ZeroStart.Core;
 using ZeroStart.Core.Input;
 using ZeroStart.Core.Web;
+using ZeroStart.Core.Windows;
 using ZeroStart.Platform.Clipboard;
 using ZeroStart.Platform.Input;
 using ZeroStart.Platform.Power;
 using ZeroStart.Platform.Shell;
+using ZeroStart.Platform.WindowManagement;
 using ZeroStart.Platform.Windowing;
 
 namespace ZeroStart.App;
@@ -118,6 +120,10 @@ public partial class App : Application
         sc.AddSingleton<ISearchProvider>(sp => new ClipboardProvider(sp.GetRequiredService<ClipboardStore>(),
             sp.GetRequiredService<IPasteService>()));
         sc.AddSingleton<ISearchProvider>(sp => new SystemCommandsProvider(sp.GetRequiredService<IPowerCommands>()));
+        sc.AddSingleton<IWindowService, WindowService>();
+        sc.AddSingleton<ISearchProvider>(sp => new WindowsProvider(sp.GetRequiredService<IWindowService>()));
+        sc.AddSingleton<ISearchProvider>(sp => new WindowCommandsProvider(sp.GetRequiredService<IWindowService>(),
+            () => sp.GetRequiredService<PreviousWindowTracker>().Hwnd));
         sc.AddSingleton<ISearchProvider>(sp => new QuicklinksProvider(sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<IClipboardWriter>()));
         sc.AddSingleton<ISearchProvider>(sp => new WebSearchProvider(sp.GetRequiredService<SettingsStore>(),
@@ -167,6 +173,12 @@ public partial class App : Application
 
         _hotkeys = new GlobalHotkeyService(_hookThread);
         _hotkeys.Register(AlternateHotkeyId, options.Alternate, toggle);
+
+        // Atajos de ventanas: se registran al arrancar y en cada cambio de settings.
+        var settings = _services!.GetRequiredService<SettingsStore>();
+        var winHotkeys = new WindowHotkeys(_hotkeys, _services!.GetRequiredService<IWindowService>());
+        winHotkeys.Apply(settings.Current.Windows);
+        settings.Changed += s => winHotkeys.Apply(s.Windows);
     }
 
     private void StopInput()

@@ -73,7 +73,7 @@ la ventana previa y SendInput Ctrl+V, restaurando el portapapeles original opcio
 vista previa y fijado de entradas.
 **Verifica:** tests de retención y dedupe; manual: copiar texto o imagen y pegarlo desde el historial en el Bloc de notas.
 
-### [ ] T10 · Ventanas · medium
+### [x] T10 · Ventanas · medium
 `Platform/Windows/WindowEnumerator` (EnumWindows, filtra cloaked, tool y owner), `WindowArranger` (layouts sobre el
 work area con compensación de DWM frame bounds, siguiente monitor, topmost), `WindowsProvider` (cambiar a ventana)
 y `WindowCommandsProvider`. La ventana objetivo es la que estaba en primer plano antes de abrir ZeroStart. Ver
@@ -115,3 +115,4 @@ medición de tiempo de apertura y memoria, publicar `dotnet publish` self-contai
 - T7: comandos (con alias es/en), web como fallback y quicklinks por keyword; solo se aceptan URLs http(s).
 - Fuzzy (post T8): DP con dos estados (inicial suelta vs. chunk contiguo o caracter sin bonus). Saltar a un chunk nuevo desde un chunk contiguo o un caracter sin bonus resta 2,0; desde una inicial no resta nada. La query contigua desde un inicio de palabra puntúa 0,885 + 0,01·ratio (debajo de los prefijos). AppsProvider descarta lo que quede a más de 0,2 del mejor si el mejor es ≥ 0,85. "code": VS Code ≥ 0,88, "Copias de seguridad…" y "Configuración del sistema" < 0,7.
 - T9: la vista previa (280 px) reemplaza al panel de detalle cuando el resultado trae `Preview`. Retención: MaxEntries cuenta solo las no fijadas y MaxDays se mide desde el último uso. Al capturar, se prioriza archivos, después texto (hasta 2M caracteres) y después imagen (hasta 40 MP). Las escrituras propias llevan el formato "ZeroStart.Internal" y el listener las ignora. `PreviousWindowTracker` captura la ventana con foco antes de `Show()` (T10 la reutiliza). No se verificó en vivo: el Ctrl+V en una ventana real, restoreOriginal, las apps excluidas ni el panel visual.
+- T10: el namespace de Platform es `ZeroStart.Platform.WindowManagement`, para no chocar con `Windows.Win32`. `Hotkey.TryParse` exige al menos un modificador. "Restaurar" vuelve al rect anterior al primer layout. Los hotkeys de ventanas actúan sobre la ventana en primer plano y se re-registran en cada `Settings.Changed`. Medido en vivo con 1 monitor (2560×1392): los bordes visibles quedan exactos. No se probaron en vivo "siguiente monitor" ni los hotkeys.
