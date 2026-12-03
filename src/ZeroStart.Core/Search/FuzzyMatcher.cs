@@ -66,6 +66,7 @@ public static class FuzzyMatcher
     private const float GapLeading = -0.005f;
     private const float GapInner = -0.01f;
     private const float GapTrailing = -0.005f;
+    private const float JumpPenalty = 2.0f;      // abrir un chunk nuevo tras uno de >=2 caracteres
     private const int StackLimit = 256;
 
     /// <summary>Normaliza la consulta igual que los candidatos (minúsculas, sin diacríticos, recortada).</summary>
@@ -80,7 +81,7 @@ public static class FuzzyMatcher
     }
 
     /// <summary>
-    /// Score en [0,1], 0 = sin coincidencia. Exacto = 1.0; prefijo en [0.9, 0.99); el resto &lt; 0.9 según
+    /// Score en [0,1], 0 = sin coincidencia. Exacto = 1.0; prefijo en [0.9, 0.99); contigua desde inicio de palabra en [0.885, 0.895); el resto &lt; 0.885 según
     /// inicios de palabra, contigüidad y huecos, con leve preferencia por candidatos cortos.
     /// </summary>
     public static float Score(ReadOnlySpan<char> normalizedQuery, in PreparedText candidate)
@@ -109,45 +110,72 @@ public static class FuzzyMatcher
         if (c.StartsWith(normalizedQuery)) return 0.9f + 0.09f * ratio;
 
         byte[] bonus = candidate.Bonus!;
+
+        // Contigua desde un inicio de palabra (en 0 ya es prefijo): justo debajo de los prefijos.
+        for (int from = 1; from <= n - m;)
+        {
+            int k = c[from..].IndexOf(normalizedQuery);
+            if (k < 0) break;
+            from += k;
+            if (bonus[from] == PreparedText.BonusWord) return 0.885f + 0.01f * ratio;
+            from++;
+        }
+
+        // DP con dos estados por celda: D1 = el match en j es una inicial suelta (chunk de 1 en inicio de
+        // palabra/camel); Dk = cualquier otro (chunk contiguo de >=2, o caracter suelto sin bonus).
+        // M1/Mk = mejor valor hasta j contando huecos. Abrir un chunk nuevo desde Dk resta JumpPenalty;
+        // desde D1 no, así las iniciales ("vsc") siguen fuertes.
         float[]? rented = null;
-        Span<float> buf = n <= StackLimit ? stackalloc float[StackLimit * 4] : (rented = ArrayPool<float>.Shared.Rent(n * 4));
+        Span<float> buf = n <= StackLimit ? stackalloc float[StackLimit * 8] : (rented = ArrayPool<float>.Shared.Rent(n * 8));
         try
         {
-            Span<float> prevD = buf[..n], prevM = buf.Slice(n, n), curD = buf.Slice(2 * n, n), curM = buf.Slice(3 * n, n);
+            Span<float> pD1 = buf[..n], pDk = buf.Slice(n, n), pM1 = buf.Slice(2 * n, n), pMk = buf.Slice(3 * n, n);
+            Span<float> cD1 = buf.Slice(4 * n, n), cDk = buf.Slice(5 * n, n), cM1 = buf.Slice(6 * n, n), cMk = buf.Slice(7 * n, n);
 
             for (int i = 0; i < m; i++)
             {
                 char qc = normalizedQuery[i];
                 float gap = i == m - 1 ? GapTrailing : GapInner;
-                float runM = NegInf;
+                float run1 = NegInf, runK = NegInf;
                 for (int j = 0; j < n; j++)
                 {
-                    float d = NegInf;
+                    float d1 = NegInf, dk = NegInf;
                     if (c[j] == qc)
                     {
                         float b = bonus[j] == PreparedText.BonusWord ? WordBonus : bonus[j] == PreparedText.BonusCamel ? CamelBonus : 0f;
                         if (i == 0)
                         {
-                            d = j * GapLeading + BaseMatch + b;
+                            d1 = j * GapLeading + BaseMatch + b;
                         }
-                        else if (j > 0)
+                        else
                         {
-                            float viaM = prevM[j - 1] + BaseMatch + b;
-                            float viaD = prevD[j - 1] + Consecutive;
-                            d = viaM > viaD ? viaM : viaD;
+                            if (j > 0)
+                                dk = (pD1[j - 1] > pDk[j - 1] ? pD1[j - 1] : pDk[j - 1]) + Consecutive;
+                            if (j > 1)
+                            {
+                                // Chunk nuevo: el match anterior termina antes de j-1 (lo adyacente siempre es contiguo).
+                                float from1 = pM1[j - 2] + BaseMatch + b;
+                                float fromK = pMk[j - 2] + BaseMatch + b - JumpPenalty;
+                                d1 = from1 > fromK ? from1 : fromK;
+                            }
                         }
+                        // Un caracter suelto fuera de inicio de palabra no es una inicial: saltar desde él también paga.
+                        if (b == 0f) { if (d1 > dk) dk = d1; d1 = NegInf; }
                     }
-                    curD[j] = d;
-                    float mm = runM + gap;
-                    if (d > mm) mm = d;
-                    curM[j] = mm;
-                    runM = mm;
+                    cD1[j] = d1;
+                    cDk[j] = dk;
+                    float m1 = run1 + gap; if (d1 > m1) m1 = d1;
+                    float mk = runK + gap; if (dk > mk) mk = dk;
+                    cM1[j] = m1; cMk[j] = mk;
+                    run1 = m1; runK = mk;
                 }
-                var tD = prevD; prevD = curD; curD = tD;
-                var tM = prevM; prevM = curM; curM = tM;
+                var t = pD1; pD1 = cD1; cD1 = t;
+                t = pDk; pDk = cDk; cDk = t;
+                t = pM1; pM1 = cM1; cM1 = t;
+                t = pMk; pMk = cMk; cMk = t;
             }
 
-            float raw = prevM[n - 1];
+            float raw = pM1[n - 1] > pMk[n - 1] ? pM1[n - 1] : pMk[n - 1];
             if (raw < -1e8f) return 0f;
             float s = raw / (Consecutive * m);
             if (s > 1f) s = 1f;

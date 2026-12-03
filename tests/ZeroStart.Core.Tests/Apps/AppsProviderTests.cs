@@ -65,6 +65,14 @@ public class AppsProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task Strong_match_drops_far_weaker_results()
+    {
+        var apps = new[] { App("Copias de seguridad de Windows"), App("Visual Studio Code"), App("Configuración del sistema") };
+        var r = await Q(new AppsProvider(new Catalog(apps), new Launcher()), "code");
+        r.Select(x => x.Title).Should().Equal("Visual Studio Code");
+    }
+
+    [Fact]
     public async Task Caps_at_eight_sorted_by_score()
     {
         var apps = Enumerable.Range(0, 20).Select(i => App("Calc " + i)).Append(App("Calc")).ToArray();

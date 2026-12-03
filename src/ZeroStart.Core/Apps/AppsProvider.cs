@@ -15,6 +15,7 @@ public sealed class AppsProvider : ISearchProvider
 
     /// <summary>Debajo de este score el resultado se descarta ("vs" ya no matchea "Explorador de archivos").</summary>
     public const float MinScore = 0.45f;
+    private const float StrongScore = 0.85f, StrongCutoff = 0.2f;
 
     private static readonly IReadOnlyList<string> NoPrefixes = [];
 
@@ -53,6 +54,10 @@ public sealed class AppsProvider : ISearchProvider
 
         hits.Sort(static (a, b) => b.Score.CompareTo(a.Score));
         int take = Math.Min(hits.Count, MaxResults);
+        // Con un match fuerte, el ruido muy por debajo no aporta: se corta a (mejor − 0,2).
+        float best = hits[0].Score;
+        if (best >= StrongScore)
+            while (take > 1 && hits[take - 1].Score < best - StrongCutoff) take--;
         var overrides = _settings?.Current.CategoryOverrides;
         var list = new List<SearchResult>(take);
         for (int i = 0; i < take; i++)

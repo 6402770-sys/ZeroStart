@@ -29,6 +29,29 @@ public class FuzzyMatcherTests(ITestOutputHelper output)
     public void Code_MatchesLastWord() => S("code", "Visual Studio Code").Should().BeGreaterThan(0.5f);
 
     [Fact]
+    public void Code_ContiguousWord_BeatsChunkJumps()
+    {
+        S("code", "Visual Studio Code").Should().BeGreaterThanOrEqualTo(0.88f);
+        S("code", "Copias de seguridad de Windows").Should().BeLessThan(0.7f).And.BeGreaterThan(0f);
+        S("code", "Configuración del sistema").Should().BeLessThan(0.7f).And.BeGreaterThan(0f);
+    }
+
+    [Fact]
+    public void WordStartContiguous_StaysBelowPrefix()
+    {
+        S("studio", "Visual Studio").Should().BeLessThan(S("studio", "Studio Code"));
+        S("studio", "Visual Studio").Should().BeGreaterThan(S("studio", "Visual Stu dio"));
+        S("udio", "Visual Studio").Should().BeLessThan(0.885f); // contigua pero no desde inicio de palabra
+    }
+
+    [Fact]
+    public void Initials_DoNotPayJumpPenalty()
+    {
+        S("vscode", "Visual Studio Code").Should().BeGreaterThanOrEqualTo(0.8f);
+        S("gc", "Google Chrome").Should().BeGreaterThanOrEqualTo(0.8f);
+    }
+
+    [Fact]
     public void Calc_PrefixMatchesCalculadora_NotCalendario()
     {
         S("calc", "Calculadora").Should().BeGreaterThanOrEqualTo(0.9f);
