@@ -77,7 +77,7 @@ public sealed class ShortcutValidatorTests
     [InlineData("Enter", "al menos")]
     [InlineData("Ctrl", "inválido")]
     [InlineData("Ctrl+Escape", "inválido")]
-    [InlineData("Ctrl+Tab", "inválido")]
+    [InlineData("Ctrl+Insert+Tab", "inválido")]
     [InlineData("Ctrl+J+K", "inválido")]
     [InlineData("Ctrl+3", "reservado")]
     public void Action_Invalid(string value, string messagePart) =>
@@ -133,6 +133,19 @@ public sealed class FileActionShortcutTests
             D(id).Should().BeEmpty(id);
         ShortcutCatalog.FindAction(ShortcutIds.FileRename)!.AllowNoModifier.Should().BeTrue();
         ShortcutCatalog.FindAction(ShortcutIds.FileMoreOptions)!.AllowNoModifier.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Explore_DefaultsToTab_WithoutModifier_AndTabParses()
+    {
+        var def = ShortcutCatalog.FindAction(ShortcutIds.FileExplore)!;
+        def.Default.Should().Be("Tab");
+        def.AllowNoModifier.Should().BeTrue();
+        ShortcutText.TryParse("Tab", out var s).Should().BeTrue();
+        s.Should().Be(new Shortcut(false, false, false, "Tab"));
+        ShortcutValidator.CheckAction(ShortcutIds.FileExplore, "Tab", Effective()).Should().BeNull();
+        // Otras acciones siguen necesitando modificador: Tab solo no se puede asignar a Anclar.
+        ShortcutValidator.CheckAction(ShortcutIds.ItemPin, "Tab", Effective()).Should().Contain("al menos");
     }
 
     [Fact]

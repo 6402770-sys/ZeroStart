@@ -494,8 +494,20 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
-                       VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <!-- Lupa; en el modo exploración de carpetas pasa al glifo de carpeta (E8B7) en acento -->
+            <TextBlock Text="{Binding SearchGlyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                       VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsExploring}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <!-- Chip del prefijo activo: fondo de acento al 20 % (capa propia) y texto primario -->
             <Grid Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
                   Visibility="{Binding PrefixChip, Converter={StaticResource NotEmpty}}">
@@ -655,7 +667,7 @@
                     <ColumnDefinition x:Name="DetailColumn" Width="42*" />
                 </Grid.ColumnDefinitions>
                 <ListBox x:Name="ResultList" Style="{StaticResource VirtualList}" ItemsSource="{Binding ResultRows}" Padding="0,6,0,6" />
-                <TextBlock Text="Sin resultados" Style="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"
+                <TextBlock Text="{Binding NoResultsText}" Style="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center"
                            VerticalAlignment="Center" Visibility="{Binding HasNoResults, Converter={StaticResource BoolVis}}" />
                 <Border Grid.Column="1" Width="1" Background="{DynamicResource ControlStrokeColorDefaultBrush}"
                         Visibility="{Binding SelectedItem, Converter={StaticResource NotEmpty}}" />

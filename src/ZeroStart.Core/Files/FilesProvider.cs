@@ -188,7 +188,10 @@ public sealed class FilesProvider : ISearchProvider
             IconRef.FromPath(path),
             SectionName,
             score,
-            Actions.Build(path, c.IsDir));
+            Actions.Build(path, c.IsDir))
+        {
+            FolderPath = c.IsDir ? path : null,
+        };
     }
 
     private string DisplayDir(string dir)

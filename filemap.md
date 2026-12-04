@@ -61,6 +61,7 @@ src/ZeroStart.App/Converters.cs — conversores de visibilidad (inverso de bool,
 src/ZeroStart.App/Icons/IconImageCache.cs — caché LRU (300) de BitmapImage congelados con DecodePixelWidth
 src/ZeroStart.App/Icons/IconView.cs — ícono liviano (OnRender): glifo Fluent o imagen del caché, carga solo al realizarse
 src/ZeroStart.App/ViewModels/LauncherViewModel.cs — estado del launcher: búsqueda con debounce, Inicio, categorías, zonas, panel Ctrl+K, anclados
+src/ZeroStart.App/ViewModels/LauncherViewModel.Explore.cs — modo exploración de carpetas (F5d): enumeración en el pool con caché de la carpeta actual, entrar (Tab/→/Enter) y subir (Retroceso)
 src/ZeroStart.App/ViewModels/RowViewModels.cs — view-models de filas/tiles/acciones y RelativeTime
 src/ZeroStart.Core/Apps/CategoryResolver.cs — categoría de una app: override → exe/AUMID exactos → carpeta Menú Inicio (Sistema) → keywords del nombre → "Accesorios" → Otros
 src/ZeroStart.Core/Apps/categories.json — tabla de reglas embebida (exe, prefijo AUMID, palabras del nombre) por categoría
@@ -177,4 +178,7 @@ src/ZeroStart.Platform/Shell/ShellItemActions.cs — IShellItemActions: portapap
 src/ZeroStart.Platform/Shell/ShellContextMenu.cs — "Mostrar más opciones": IContextMenu real (GetUIObjectOf, QueryContextMenu, TrackPopupMenuEx RETURNCMD, owner-draw por IContextMenu2/3) en el hilo UI
 tests/ZeroStart.Core.Tests/Files/FileActionsTests.cs — listas de acciones por tipo (orden, grupos, atajos, extensiones), validación y aplicación de Cambiar nombre, índice
 tests/ZeroStart.Core.Tests/Files/FakeShell.cs — IShellItemActions falso para tests
+src/ZeroStart.Core/Files/ExplorePath.cs — parseo puro del texto como ruta a explorar (C:…, ~…, %VAR%…; sin UNC), carpeta padre para Retroceso
+src/ZeroStart.Core/Files/FolderListing.cs — enumeración de una carpeta (sin ocultos/sistema, tope 5.000), orden natural, filtro fuzzy, encabezado, subtítulo y mensajes de error
+tests/ZeroStart.Core.Tests/Files/ExploreTests.cs — tests de ExplorePath y FolderListing
 tests/ZeroStart.Core.Tests/Apps/AppActionsTests.cs — acciones de apps (Win32 vs Store): Copiar ruta, Crear acceso directo, Propiedades, Mostrar más opciones

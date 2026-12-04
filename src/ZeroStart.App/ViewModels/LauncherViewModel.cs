@@ -185,9 +185,20 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
 
     public string HintsText => IsPinMode
         ? "↑↓ Mover  ·  ↵ Anclar/Desanclar  ·  Esc Volver"
+        : IsExploring
+        ? ExploreHints()
         : IsResultsMode
         ? $"↑↓ Mover  ·  ↵ Abrir  ·  {ActionsChip} Acciones  ·  Esc Limpiar"
         : $"↵ Abrir  ·  {ActionsChip} Acciones";
+
+    private string ExploreHints()
+    {
+        // Entrar: el atajo efectivo de "Explorar en ZeroStart" (Tab por defecto); sin atajo asignado no se anuncia.
+        string? enter = ActionVm.FormatShortcut(_map.Optional(ShortcutIds.FileExplore));
+        return enter is null
+            ? "↵ Abrir  ·  ⌫ Subir  ·  Esc Salir"
+            : $"↵ Abrir  ·  {enter} Entrar  ·  ⌫ Subir  ·  Esc Salir";
+    }
 
     /// <summary>¿La tecla/modificadores coinciden con el atajo efectivo <paramref name="id"/>?</summary>
     public bool IsShortcut(string id, Key key, ModifierKeys mods) =>
@@ -309,6 +320,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         PanelMode = PanelMode.None;
         PanelFilter = "";
         PanelItems = _panelAll = [];
+        IsExploring = false;
+        ReleaseExplore();
+        NoResultsText = DefaultNoResultsText;
         Text = "";
         ResultRows = [];
         SelectedItem = null;
@@ -341,6 +355,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         _searchCts?.Cancel();
         if (value.Length == 0)
         {
+            IsExploring = false;
+            ReleaseExplore();
+            NoResultsText = DefaultNoResultsText;
             ResultRows = [];
             SelectedItem = null;
             HasNoResults = false;
@@ -348,6 +365,16 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         }
         if (ActiveZone != HomeZone.Search) SetZone(HomeZone.Search);
         var cts = _searchCts = new CancellationTokenSource();
+        if (ExplorePath.TryParse(value, out var target))
+        {
+            // Modo exploración: el texto es una ruta de carpeta, se lista su contenido en vez de buscar.
+            IsExploring = true;
+            _ = ExploreAsync(target, cts.Token);
+            return;
+        }
+        IsExploring = false;
+        ReleaseExplore();
+        NoResultsText = DefaultNoResultsText;
         _ = SearchAsync(value, cts.Token);
     }
 
@@ -399,15 +426,24 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         return rows;
     }
 
-    private List<ActionVm> BuildActions(SearchResult r)
+    /// <param name="inExplore">Fila de la exploración: en una carpeta Enter entra (no es "Abrir"), así que Abrir pasa a ser Ctrl+Enter.</param>
+    private List<ActionVm> BuildActions(SearchResult r, bool inExplore = false)
     {
         var list = new List<ActionVm>(r.Actions.Count + 1);
         // Ctrl+Enter: la acción marcada como secundaria o, si ninguna, la segunda.
-        int secondary = SecondaryIndex(r);
+        bool exploreFolder = inExplore && r.FolderPath is not null;
+        int secondary = exploreFolder ? 0 : SecondaryIndex(r);
         for (int i = 0; i < r.Actions.Count; i++)
         {
             var a = r.Actions[i];
             string? chip = i == 0 ? "↵" : ActionVm.FormatShortcut(a.Shortcut) ?? (i == secondary ? ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherSecondary)) : null);
+            if (exploreFolder)
+            {
+                string? secondaryChip = ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherSecondary));
+                chip = i == 0 ? secondaryChip
+                    : a.Title == FileActions.ExploreTitle ? ActionVm.FormatShortcut(a.Shortcut) ?? "↵"
+                    : ActionVm.FormatShortcut(a.Shortcut);
+            }
             list.Add(new ActionVm(r.Id, r.Section, a.Title, chip, a.Execute, a.Destructive, false, a.Shortcut, a.Group, a.After, a.Edit, i == secondary));
         }
         if (r.Id.StartsWith("app:", StringComparison.Ordinal))
@@ -795,6 +831,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
             if (SelectedItem is not { } item) return;
             // Con una acción esperando confirmación (Eliminar por atajo), Enter la confirma.
             if (!secondary && _confirming is { } pending) { RunAction(pending); return; }
+            if (!secondary && TryEnterFolderOnEnter()) return;
             if (!secondary) { if (item.Actions.Count > 0) RunAction(item.Actions[0]); return; }
             if (item.Actions.FirstOrDefault(x => x.Secondary) is { } second) RunAction(second);
             return;
@@ -941,7 +978,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         {
             _searchCts?.Cancel();
             var cts = _searchCts = new CancellationTokenSource();
-            _ = SearchAsync(Text, cts.Token);
+            if (IsExploring && ExplorePath.TryParse(Text, out var target))
+            {
+                _folder = null; // el contenido cambió (renombrar, eliminar): se vuelve a enumerar
+                _ = ExploreAsync(target, cts.Token);
+            }
+            else _ = SearchAsync(Text, cts.Token);
         }
         else RefreshHome();
     }
@@ -949,10 +991,11 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
     /// <summary>Atajos de las acciones del elemento seleccionado (Ctrl+Shift+Enter, Ctrl+O...).</summary>
     public bool TryRunShortcut(Key key, ModifierKeys mods)
     {
-        bool functionKey = key is >= Key.F1 and <= Key.F24;
+        bool functionKey = key is >= Key.F1 and <= Key.F24 || key == Key.Tab; // Tab: "Explorar en ZeroStart"
         if (mods == ModifierKeys.None && key != Key.Enter && !functionKey) return false;
         // Una acción destructiva esperando confirmación: Enter la ejecuta (en vez de la acción por defecto).
         if (key == Key.Enter && mods == ModifierKeys.None && _confirming is { } pending) { RunAction(pending); return true; }
+        if (key == Key.Enter && mods == ModifierKeys.None && TryEnterFolderOnEnter()) return true; // en la exploración, Enter sobre una carpeta entra
         var actions = CurrentActions();
         foreach (var a in actions)
         {
@@ -980,7 +1023,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         if (string.IsNullOrEmpty(target)) return [];
         bool isDir = System.IO.Directory.Exists(target);
         if (!isDir && !System.IO.File.Exists(target)) return [];
-        var actions = _fileActions.Build(target, isDir);
+        var actions = _fileActions.Build(target, isDir, exploreShortcut: false); // en el Inicio Tab cambia de zona
         string id = FilesProvider.IdPrefix + target;
         return BuildActions(new SearchResult(id, System.IO.Path.GetFileName(target), null, IconRef.FromPath(target), FilesProvider.SectionName, 1.0, actions));
     }

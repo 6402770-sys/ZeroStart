@@ -12,6 +12,9 @@ public sealed record SearchResult(
 {
     /// <summary>Vista previa opcional; null = sin panel de vista previa.</summary>
     public ResultPreview? Preview { get; init; }
+
+    /// <summary>Ruta completa si el resultado es una carpeta que se puede explorar dentro de la launcher (F5d); null si no.</summary>
+    public string? FolderPath { get; init; }
 }
 
 /// <summary>Sección ordenada de resultados (nombre visible + items).</summary>

@@ -115,8 +115,7 @@ public sealed class HotkeyBox : UserControl
         if (ActionMode)
         {
             if ((mods & ModifierKeys.Windows) != 0) { Show("Win no se admite en los atajos del launcher"); return; }
-            if ((mods & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift)) == 0)
-            { Show("Usá al menos Ctrl, Alt o Shift"); return; }
+            // Sin modificador: lo decide el validador de la fila (solo F2, Shift+F10, Tab… lo admiten).
             if (ActionKeyName(key) is not { } name) { Show("Esa tecla no se admite en un atajo"); return; }
             string atext = ShortcutText.Format(new Shortcut((mods & ModifierKeys.Control) != 0, (mods & ModifierKeys.Shift) != 0,
                 (mods & ModifierKeys.Alt) != 0, name));
@@ -152,7 +151,7 @@ public sealed class HotkeyBox : UserControl
         if (key is >= Key.F1 and <= Key.F24) return "F" + (key - Key.F1 + 1);
         return key switch
         {
-            Key.Return => "Enter", Key.Space => "Space", Key.Back => "Backspace", Key.Delete => "Delete",
+            Key.Return => "Enter", Key.Tab => "Tab", Key.Space => "Space", Key.Back => "Backspace", Key.Delete => "Delete",
             Key.Insert => "Insert", Key.Home => "Home", Key.End => "End", Key.PageUp => "PageUp", Key.PageDown => "PageDown",
             Key.OemComma => "OemComma", Key.OemPeriod => "OemPeriod", Key.OemMinus => "OemMinus", Key.OemPlus => "OemPlus",
             _ => null,

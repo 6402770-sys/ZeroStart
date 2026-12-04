@@ -17,4 +17,7 @@ public interface IActionHost
     /// launcher como dueña. Devuelve true si el usuario eligió un comando (la launcher se oculta); false si cerró el menú.
     /// </summary>
     Task<bool> ShowShellMenuAsync(string path);
+
+    /// <summary>Pasa la launcher al modo exploración de <paramref name="folder"/> (el texto de la búsqueda pasa a ser la ruta + una barra invertida).</summary>
+    void ExploreFolder(string folder);
 }

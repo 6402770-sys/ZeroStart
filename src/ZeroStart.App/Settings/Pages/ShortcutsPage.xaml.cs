@@ -33,10 +33,10 @@ public partial class ShortcutsPage : Page
         {
             new(["↑", "↓"], "Mover la selección"),
             new(["←", "→"], "Moverse en la grilla de apps"),
-            new(["Tab"], "Cambiar de zona en el Inicio"),
+            new(["Tab"], "Cambiar de zona en el Inicio o entrar a una carpeta"),
             new(["Enter"], "Ejecutar la acción principal"),
             new(["Esc"], "Limpiar el texto o cerrar"),
-            new(["⌫"], "Volver desde una categoría (con el buscador vacío)"),
+            new(["⌫"], "Volver (categoría, Anclar apps) o subir de carpeta"),
             new(["Ctrl", "1…9"], "Abrir la app anclada N"),
         };
         foreach (var d in ShortcutCatalog.Prefixes) PrefixPanel.Children.Add(BuildPrefix(d));

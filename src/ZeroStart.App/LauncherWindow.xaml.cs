@@ -65,6 +65,7 @@ public partial class LauncherWindow : Window
         vm.FocusSearchRequested += () => SearchBox.Focus();
         vm.ShellMenuHandler = ShowShellMenuAsync;
         vm.PanelSelectionChanged += OnPanelSelectionChanged;
+        vm.CaretToEndRequested += () => SearchBox.CaretIndex = SearchBox.Text.Length; // el texto cambió por código (exploración)
         vm.PropertyChanged += OnVmPropertyChanged;
     }
 
@@ -391,8 +392,12 @@ public partial class LauncherWindow : Window
             case Key.Down when mods == ModifierKeys.None: e.Handled = _vm.MoveVertical(1); return;
             case Key.Up when mods == ModifierKeys.None: e.Handled = _vm.MoveVertical(-1); return;
             case Key.Left when mods == ModifierKeys.None: e.Handled = _vm.MoveHorizontal(-1); return;
+            // → con el cursor al final del texto y una carpeta seleccionada: entra (exploración); si no, mueve el cursor / la grilla.
+            case Key.Right when mods == ModifierKeys.None && CaretAtEnd() && _vm.TryEnterSelectedFolder(): e.Handled = true; return;
             case Key.Right when mods == ModifierKeys.None: e.Handled = _vm.MoveHorizontal(1); return;
             case Key.Tab when mods is ModifierKeys.None or ModifierKeys.Shift:
+                // En los resultados, Tab sobre una carpeta la explora (acción "Explorar en ZeroStart"); en el Inicio cambia de zona.
+                if (mods == ModifierKeys.None && _vm.IsResultsMode && _vm.TryRunShortcut(key, mods)) { e.Handled = true; return; }
                 _vm.CycleZone(mods == ModifierKeys.Shift);
                 e.Handled = true;
                 return;
@@ -402,6 +407,10 @@ public partial class LauncherWindow : Window
                     if (mods == ModifierKeys.None) _vm.ActivateSelected(false);
                     else if (_vm.IsShortcut(ShortcutIds.LauncherSecondary, key, mods)) _vm.ActivateSelected(true);
                 }
+                e.Handled = true;
+                return;
+            // Retroceso con el texto terminado en barra (y el cursor al final): sube a la carpeta padre.
+            case Key.Back when mods == ModifierKeys.None && CaretAtEnd() && _vm.TryExploreUp():
                 e.Handled = true;
                 return;
             case Key.Back when mods == ModifierKeys.None && _vm.Text.Length == 0 && _vm.IsSubView:
@@ -419,6 +428,8 @@ public partial class LauncherWindow : Window
         if ((mods != ModifierKeys.None || key is >= Key.F1 and <= Key.F24) && _vm.TryRunShortcut(key, mods)) e.Handled = true;
         else if (_vm.IsShortcut(ShortcutIds.LauncherSecondary, key, mods)) { _vm.ActivateSelected(true); e.Handled = true; }
     }
+
+    private bool CaretAtEnd() => SearchBox.SelectionLength == 0 && SearchBox.CaretIndex == SearchBox.Text.Length;
 
     private static int? PinnedIndex(Key key) => key switch
     {

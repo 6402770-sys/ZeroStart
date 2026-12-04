@@ -39,4 +39,6 @@ internal sealed class FakeHost : IActionHost
     public bool MenuResult { get; set; }
     public void Notify(string message) => Notices.Add(message);
     public Task<bool> ShowShellMenuAsync(string path) { Menus.Add(path); return Task.FromResult(MenuResult); }
+    public List<string> Explored { get; } = [];
+    public void ExploreFolder(string folder) => Explored.Add(folder);
 }

@@ -45,6 +45,9 @@ public static class ShortcutIds
     public const string FileProperties = "file.properties";
     public const string FilePinQuickAccess = "file.pinQuickAccess";
     public const string FileMoreOptions = "file.moreOptions";
+
+    // F5d: explorar carpetas dentro del buscador.
+    public const string FileExplore = "file.explore";
 }
 
 /// <summary>Catálogo de lo configurable: ids, títulos en español y valores por defecto.</summary>
@@ -84,6 +87,7 @@ public static class ShortcutCatalog
         new(ShortcutIds.FileProperties, "Propiedades", "Alt+Enter"),
         new(ShortcutIds.FilePinQuickAccess, "Anclar a Acceso rápido", ""),
         new(ShortcutIds.FileMoreOptions, "Mostrar más opciones", "Shift+F10", AllowNoModifier: true),
+        new(ShortcutIds.FileExplore, "Explorar carpeta en ZeroStart", "Tab", AllowNoModifier: true),
     ];
 
     public static PrefixDef? FindPrefix(string id) => Prefixes.FirstOrDefault(p => p.Id == id);

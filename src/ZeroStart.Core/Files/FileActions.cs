@@ -13,6 +13,9 @@ namespace ZeroStart.Core.Files;
 /// </summary>
 public sealed class FileActions
 {
+    /// <summary>Título de la acción que entra a una carpeta dentro de la launcher (F5d).</summary>
+    public const string ExploreTitle = "Explorar en ZeroStart";
+
     private static readonly string[] AdminExtensions = [".exe", ".msi", ".bat", ".cmd", ".ps1", ".lnk"];
 
     private static readonly string[] TextExtensions =
@@ -47,7 +50,8 @@ public sealed class FileActions
         return ext.Length > 0 && Array.Exists(list, e => e.Equals(ext, StringComparison.OrdinalIgnoreCase));
     }
 
-    public IReadOnlyList<ResultAction> Build(string path, bool isDir)
+    /// <param name="exploreShortcut">false = "Explorar en ZeroStart" sin atajo (en el Inicio, donde Tab cambia de zona).</param>
+    public IReadOnlyList<ResultAction> Build(string path, bool isDir, bool exploreShortcut = true)
     {
         var list = new List<ResultAction>(16);
         void Add(ResultAction a) => list.Add(a);
@@ -55,6 +59,9 @@ public sealed class FileActions
 
         // Grupo 0: abrir.
         Add(new("Abrir", new Shortcut(false, false, false, "Enter"), _ => Run(Open(path))));
+        if (isDir)
+            Add(new(ExploreTitle, exploreShortcut ? Sc(ShortcutIds.FileExplore) : null,
+                ctx => { ctx.Host?.ExploreFolder(path); return Task.CompletedTask; }, After: AfterAction.Stay));
         if (!isDir && CanRunAsAdmin(path))
             Add(new("Ejecutar como administrador", Sc(ShortcutIds.AppRunAsAdmin), _ => Run(RunAsAdmin(path))));
         if (!isDir)

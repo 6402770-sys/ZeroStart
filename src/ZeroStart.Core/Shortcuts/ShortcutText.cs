@@ -4,13 +4,13 @@ namespace ZeroStart.Core.Shortcuts;
 
 /// <summary>
 /// Texto canónico de un atajo de acción: "Ctrl+Alt+Shift+Tecla" (ej. "Ctrl+OemComma"). Las teclas válidas son
-/// letras, dígitos, F1–F24, Enter, Space, Backspace, Delete, Insert, Home, End, PageUp, PageDown y OemComma/Period/Minus/Plus.
+/// letras, dígitos, F1–F24, Enter, Tab, Space, Backspace, Delete, Insert, Home, End, PageUp, PageDown y OemComma/Period/Minus/Plus.
 /// </summary>
 public static class ShortcutText
 {
     private static readonly string[] Named =
     [
-        "Enter", "Space", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown",
+        "Enter", "Tab", "Space", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown",
         "OemComma", "OemPeriod", "OemMinus", "OemPlus",
     ];
 

@@ -73,9 +73,9 @@ public sealed class FileActionsTests : FilesTestBase
     public void Folder_HasItsOwnList_WithTerminalOnlyIfAvailable()
     {
         var a = Actions().Build(@"C:\Users\x\Projects", isDir: true);
-        Titles(a).Should().Equal("Abrir", "Abrir en Terminal", "Copiar como ruta de acceso", "Copiar", "Cortar",
+        Titles(a).Should().Equal("Abrir", "Explorar en ZeroStart", "Abrir en Terminal", "Copiar como ruta de acceso", "Copiar", "Cortar",
             "Cambiar nombre", "Anclar a Acceso rápido", "Crear acceso directo", "Eliminar", "Propiedades", "Mostrar más opciones");
-        a.Select(x => x.Group).Should().Equal(0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3);
+        a.Select(x => x.Group).Should().Equal(0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3);
 
         _shell.TerminalAvailable = false;
         Titles(Actions().Build(@"C:\Users\x\Projects", isDir: true)).Should().NotContain("Abrir en Terminal")
@@ -87,7 +87,7 @@ public sealed class FileActionsTests : FilesTestBase
     {
         Titles(Actions(withShell: false).Build(@"C:\x\a.txt", false)).Should().Equal("Abrir", "Abrir con…",
             "Abrir ubicación del archivo", "Editar en el Bloc de notas", "Copiar como ruta de acceso", "Cambiar nombre");
-        Titles(Actions(withShell: false).Build(@"C:\x\dir", true)).Should().Equal("Abrir", "Copiar como ruta de acceso", "Cambiar nombre");
+        Titles(Actions(withShell: false).Build(@"C:\x\dir", true)).Should().Equal("Abrir", "Explorar en ZeroStart", "Copiar como ruta de acceso", "Cambiar nombre");
     }
 
     [Fact]
@@ -278,6 +278,21 @@ public sealed class FileActionsTests : FilesTestBase
         var res = await new FilesProvider(Db, _clip, null, null, _shell).QueryAsync(new Query("/projects", "projects", SearchPrefixes.Files), CancellationToken.None);
         Titles(res.Single(r => r.Title == "Projects").Actions).Should().Contain("Abrir en Terminal").And.NotContain("Abrir con…");
         Titles(res.Single(r => r.Title == "projects.txt").Actions).Should().Contain("Abrir con…").And.NotContain("Abrir en Terminal");
+    }
+
+    [Fact]
+    public async Task Explore_IsOnlyForFolders_RunsThroughTheHost_AndTabIsItsDefaultShortcut()
+    {
+        Actions().Build(@"C:\a.txt", false).Select(x => x.Title).Should().NotContain(FileActions.ExploreTitle);
+        var explore = Actions().Build(@"C:\dir", true).Single(x => x.Title == FileActions.ExploreTitle);
+        explore.Shortcut.Should().Be(new Shortcut(false, false, false, "Tab"));
+        explore.After.Should().Be(AfterAction.Stay);
+        await explore.Execute(new ActionContext(_host));
+        _host.Explored.Should().Equal(@"C:\dir");
+        await explore.Execute(new ActionContext(null)); // sin launcher: no hace nada ni falla
+
+        // En el Inicio (archivos recientes) Tab cambia de zona: la acción queda sin atajo.
+        Actions().Build(@"C:\dir", true, exploreShortcut: false).Single(x => x.Title == FileActions.ExploreTitle).Shortcut.Should().BeNull();
     }
 }
 

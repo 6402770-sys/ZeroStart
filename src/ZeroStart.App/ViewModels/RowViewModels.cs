@@ -200,6 +200,7 @@ public sealed class ActionVm : SelectableVm
             "ENTER" => "↵",
             "BACKSPACE" or "BACK" => "⌫",
             "DELETE" => "Supr",
+            "TAB" => "Tab",
             "OEMCOMMA" => ",",
             "OEMPERIOD" => ".",
             "OEMMINUS" => "-",
@@ -217,14 +218,43 @@ public sealed class HeaderRowVm(string text) : ResultRowVm
     public string Text { get; } = text;
 }
 
-public class ItemRowVm(SearchResult result, IReadOnlyList<ActionVm> actions) : ResultRowVm
+public class ItemRowVm : ResultRowVm
 {
-    public SearchResult Result { get; } = result;
-    public IReadOnlyList<ActionVm> Actions { get; } = actions;
+    private IReadOnlyList<ActionVm>? _actions;
+    private Func<ItemRowVm, IReadOnlyList<ActionVm>>? _actionsFactory;
+
+    public ItemRowVm(SearchResult result, IReadOnlyList<ActionVm> actions)
+    {
+        Result = result;
+        _actions = actions;
+        Tag = TagFor(result);
+    }
+
+    /// <summary>Acciones perezosas (exploración de carpetas: miles de filas, solo la seleccionada las necesita).</summary>
+    public ItemRowVm(SearchResult result, Func<ItemRowVm, IReadOnlyList<ActionVm>> actionsFactory)
+    {
+        Result = result;
+        _actionsFactory = actionsFactory;
+        Tag = TagFor(result);
+    }
+
+    public SearchResult Result { get; }
+    public IReadOnlyList<ActionVm> Actions
+    {
+        get
+        {
+            if (_actions is null)
+            {
+                _actions = _actionsFactory!(this);
+                _actionsFactory = null;
+            }
+            return _actions;
+        }
+    }
     public string Title => Result.Title;
     public string? Subtitle => Result.Subtitle;
     public IconRef Icon => Result.Icon;
-    public string Tag { get; } = TagFor(result);
+    public string Tag { get; }
 
     private bool _isConfirming;
 
@@ -242,6 +272,7 @@ public class ItemRowVm(SearchResult result, IReadOnlyList<ActionVm> actions) : R
 
     private static string TagFor(SearchResult r)
     {
+        if (r.FolderPath is not null) return "Carpeta";
         string id = r.Id;
         if (id.StartsWith("app:", StringComparison.Ordinal)) return "App";
         if (id.StartsWith("file:", StringComparison.Ordinal)) return "Archivo";
