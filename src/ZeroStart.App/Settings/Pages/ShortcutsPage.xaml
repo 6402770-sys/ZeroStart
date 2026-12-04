@@ -28,7 +28,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Grid.Column="1" Text="{Binding Description}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Description}" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                 </Grid>
             </DataTemplate>
         </ResourceDictionary>

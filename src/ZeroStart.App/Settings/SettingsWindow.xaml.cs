@@ -29,6 +29,7 @@ public partial class SettingsWindow : FluentWindow
         _initial = initial;
         InitializeComponent();
         Icon = AppIcon.Load(32);
+        Bar.Icon = new Wpf.Ui.Controls.ImageIcon { Source = AppIcon.Load(16), Width = 16, Height = 16 };
         Nav.SetPageProviderService(new PageProvider(ctx, DialogHost));
         // El ScrollViewer externo de WPF-UI es el que scrollea las páginas (con la rueda): sin scroll horizontal, así el
         // contenido se ajusta al ancho en vez de medirse con ancho infinito.

@@ -109,6 +109,7 @@ src/ZeroStart.Platform/Clipboard/ClipboardText.cs — lectura puntual del texto 
 tests/ZeroStart.Core.Tests/Snippets/ — tests de plantilla, matcher, CRUD y provider
 src/ZeroStart.Core/Settings/ISettingsLauncher.cs — SettingsPage + ISettingsLauncher.Open(page, appId): abre la configuración (lo implementa App)
 src/ZeroStart.Core/Apps/CategoryOrdering.cs — orden efectivo de categorías, mover, ocultar y overrides de apps (puro; lo usan el launcher y la configuración)
+src/ZeroStart.Core/Apps/PinPicker.cs — selector "Anclar apps": agrupado por categoría con filtro fuzzy (orden y ocultas de CategoryOrdering) y alternar anclado con tope de 12 (puro; tests en Apps/PinPickerTests)
 src/ZeroStart.Core/Web/QuicklinkCrud.cs — validación (keyword única sin espacios, URL http/https con {query}) y Add/Update/Remove de quicklinks
 src/ZeroStart.Core/Input/IHotkeySuspender.cs — Suspend/Resume de atajos globales (para el grabador de atajos)
 tests/ZeroStart.Core.Tests/{Apps/CategoryOrderingTests,Web/QuicklinkCrudTests}.cs — tests de T12

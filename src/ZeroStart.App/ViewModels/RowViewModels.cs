@@ -68,6 +68,32 @@ public sealed class CategoryVm : SelectableVm
     public Brush ForegroundBrush { get; }
 }
 
+/// <summary>Encabezado de categoría del selector "Anclar apps": glifo con el color de la paleta, nombre y conteo.</summary>
+public sealed class PinHeaderRowVm : SelectableVm
+{
+    public PinHeaderRowVm(string name, int count, bool dark)
+    {
+        Name = name;
+        Count = count;
+        Icon = IconRef.FromGlyph(Categories.GlyphFor(name));
+        ForegroundBrush = CategoryBrushes.For(name, dark).Foreground;
+    }
+
+    public string Name { get; }
+    public int Count { get; }
+    public IconRef Icon { get; }
+    public Brush ForegroundBrush { get; }
+}
+
+/// <summary>Fila de app del selector "Anclar apps". <see cref="IsPinned"/> cambia el botón de pin (relleno/vacío).</summary>
+public sealed partial class PinAppRowVm(AppEntry app, bool isPinned) : SelectableVm
+{
+    public AppEntry App { get; } = app;
+    public string Name => App.Name;
+    public IconRef Icon => App.Icon;
+    [ObservableProperty] private bool _isPinned = isPinned;
+}
+
 /// <summary>Chip de prefijo del Inicio (solo mouse): al hacer clic escribe <see cref="Insert"/> en la búsqueda.</summary>
 public sealed record PrefixChipVm(string Name, IconRef Icon, string Insert)
 {

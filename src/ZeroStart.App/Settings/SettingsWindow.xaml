@@ -60,7 +60,7 @@
             </ui:NavigationView.FooterMenuItems>
         </ui:NavigationView>
 
-        <ui:TitleBar Grid.Row="0" Title="Configuración de ZeroStart" ShowMaximize="True" ShowMinimize="True" />
+        <ui:TitleBar x:Name="Bar" Grid.Row="0" Title="Configuración de ZeroStart" ShowMaximize="True" ShowMinimize="True" />
         <ui:ContentDialogHost x:Name="DialogHost" Grid.Row="0" Grid.RowSpan="2" />
     </Grid>
 </ui:FluentWindow>

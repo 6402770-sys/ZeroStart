@@ -32,7 +32,7 @@ public partial class LauncherWindow : Window
     private TileVm? _dragCandidate;
     private bool _dragged;
     private Point _lastMouse;
-    private bool _wasCategoryView;
+    private bool _wasSubView;
 
     private static DropShadowEffect FrozenShadow()
     {
@@ -100,7 +100,7 @@ public partial class LauncherWindow : Window
     {
         _previous.Capture(_hwnd); // la ventana que tenía el foco, para pegar de vuelta ahí
         _vm.OnShown();
-        _wasCategoryView = _vm.IsCategoryView;
+        _wasSubView = _vm.IsSubView;
         WindowPlacement.PlaceBottomCenterOnCursorMonitor(_hwnd, Width, Height, BottomMarginDip);
         Show();
         ForegroundWindow.ForceForeground(_hwnd);
@@ -133,14 +133,17 @@ public partial class LauncherWindow : Window
             case nameof(LauncherViewModel.IsResultsMode) when _vm.IsResultsMode && IsVisible:
                 Motion.Fade(ResultList, 90); // Inicio → resultados
                 break;
-            case nameof(LauncherViewModel.IsCategoryView) when IsVisible && _vm.IsCategoryView != _wasCategoryView:
-                // Drill-in: el contenido entra desde la derecha; al volver, desde la izquierda.
-                _wasCategoryView = _vm.IsCategoryView;
-                if (_vm.IsCategoryView) Motion.SlideIn(CategoryView, 16, 150);
+            case nameof(LauncherViewModel.IsSubView) when IsVisible && _vm.IsSubView != _wasSubView:
+                // Drill-in (categoría o modo Anclar): el contenido entra desde la derecha; al volver, desde la izquierda.
+                _wasSubView = _vm.IsSubView;
+                if (_vm.IsSubView) Motion.SlideIn(_vm.IsPinMode ? PinView : CategoryView, 16, 150);
                 else Motion.SlideIn(HomeContent, -16, 150);
                 break;
-            case nameof(LauncherViewModel.IsCategoryView):
-                _wasCategoryView = _vm.IsCategoryView;
+            case nameof(LauncherViewModel.IsSubView):
+                _wasSubView = _vm.IsSubView;
+                break;
+            case nameof(LauncherViewModel.SelectedPinRow) when _vm.SelectedPinRow is { } pin:
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, () => PinList.ScrollIntoView(pin));
                 break;
             case nameof(LauncherViewModel.IsPanelOpen) when _vm.IsPanelOpen && IsVisible:
                 Motion.Pop(PanelCard, 0.96, 120); // origen abajo a la derecha (RenderTransformOrigin="1,1")
@@ -327,8 +330,8 @@ public partial class LauncherWindow : Window
                 }
                 e.Handled = true;
                 return;
-            case Key.Back when mods == ModifierKeys.None && _vm.Text.Length == 0 && _vm.IsCategoryView:
-                _vm.CloseCategory();
+            case Key.Back when mods == ModifierKeys.None && _vm.Text.Length == 0 && _vm.IsSubView:
+                _vm.GoBack();
                 e.Handled = true;
                 return;
         }
@@ -434,7 +437,7 @@ public partial class LauncherWindow : Window
         e.Handled = true;
     }
 
-    private void Breadcrumb_MouseUp(object sender, MouseButtonEventArgs e) => _vm.CloseCategory();
+    private void Breadcrumb_MouseUp(object sender, MouseButtonEventArgs e) => _vm.GoBack();
 
     private bool MouseReallyMoved(MouseEventArgs e)
     {
@@ -454,6 +457,27 @@ public partial class LauncherWindow : Window
         if (Ctx<ItemRowVm>(sender) is not { } r) return;
         _vm.SelectRow(r);
         _vm.ActivateSelected(false);
+    }
+
+    private void PinRow_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (MouseReallyMoved(e) && Ctx<PinAppRowVm>(sender) is { } r) _vm.SelectPinRow(r);
+    }
+
+    private void PinRow_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<PinAppRowVm>(sender) is { } r) _vm.TogglePinRow(r);
+    }
+
+    private void PinRow_RightUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Ctx<PinAppRowVm>(sender) is { } r) { _vm.ContextPin(r); e.Handled = true; }
+    }
+
+    private void PinToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<PinAppRowVm>(sender) is { } r) _vm.TogglePinRow(r);
+        e.Handled = true;
     }
 
     private void PanelItem_MouseMove(object sender, MouseEventArgs e)

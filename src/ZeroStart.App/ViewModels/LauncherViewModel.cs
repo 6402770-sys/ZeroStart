@@ -70,9 +70,9 @@ public sealed partial class LauncherViewModel : ObservableObject
         // Precarga única, fuera del hilo UI: archivos recientes, cultura es-AR del saludo y navegador predeterminado (así la primera apertura no paga esos costos).
         _ = Task.Run(() => { _recentFiles.Refresh(); Greeting.DateText(DateTime.Now); DefaultBrowser.GetProgId(); });
         _settings.Changed += _ => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
-        _catalog.Changed += () => _ui?.Post(_ => { if (_shown) RefreshHome(); }, null);
+        _catalog.Changed += () => _ui?.Post(_ => { if (_shown) { RefreshHome(); if (IsPinMode) RebuildPinList(true); } }, null);
         // Cambio de tema con la launcher visible: los pinceles de las tarjetas de categoría dependen del tema.
-        _appearance.Changed += () => { if (_shown) RefreshHome(); };
+        _appearance.Changed += () => { if (_shown) { RefreshHome(); if (IsPinMode) RebuildPinList(true); } };
     }
 
     // --- Estado observable -------------------------------------------------------------------------------------
@@ -96,6 +96,13 @@ public sealed partial class LauncherViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<TileRowVm> _categoryRows = [];
     [ObservableProperty] private TileRowVm? _selectedCategoryRow;
     [ObservableProperty] private HomeZone _activeZone = HomeZone.Search;
+
+    // Modo "Anclar apps" (selector dentro de la launcher, como el drill-in de categoría).
+    [ObservableProperty] private bool _isPinMode;
+    [ObservableProperty] private IReadOnlyList<SelectableVm> _pinRows = [];
+    [ObservableProperty] private PinAppRowVm? _selectedPinRow;
+    [ObservableProperty] private bool _pinHasNoResults;
+    [ObservableProperty] private int _pinCount;
 
     [ObservableProperty] private PanelMode _panelMode;
     [ObservableProperty] private string _panelFilter = "";
@@ -144,12 +151,20 @@ public sealed partial class LauncherViewModel : ObservableObject
     }
     public bool IsSearchZone => ActiveZone == HomeZone.Search;
     public bool IsCategoryView => OpenCategory is not null;
+    public bool ShowHomeContent => !IsCategoryView && !IsPinMode;
+    public bool IsSubView => IsCategoryView || IsPinMode;
+    public string SearchPlaceholder => IsPinMode ? "Filtrar apps…" : "Buscar apps, archivos, comandos…";
+    public string PinCountText => $"{PinCount} de {MaxPinned} anclados";
+    public bool PinAtMax => PinCount >= MaxPinned;
+    public string PinLimitText => $"Llegaste al máximo de {MaxPinned}. Desanclá una para sumar otra.";
     public bool IsPanelOpen => PanelMode != PanelMode.None;
     public bool PanelShowFilter => PanelMode == PanelMode.Actions;
     public string PanelTitle => PanelMode == PanelMode.Power ? "Energía" : "Acciones";
     /// <summary>Chip del atajo del panel de acciones (el efectivo, p. ej. "Ctrl K").</summary>
     public string ActionsChip => ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherActions)) ?? "";
-    public string HintsText => IsResultsMode
+    public string HintsText => IsPinMode
+        ? "↑↓ Mover  ·  ↵ Anclar/Desanclar  ·  Esc Volver"
+        : IsResultsMode
         ? $"↑↓ Mover  ·  ↵ Abrir  ·  {ActionsChip} Acciones  ·  Esc Limpiar"
         : $"↵ Abrir  ·  {ActionsChip} Acciones";
 
@@ -168,7 +183,26 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     partial void OnActiveZoneChanged(HomeZone value) => OnPropertyChanged(nameof(IsSearchZone));
 
-    partial void OnOpenCategoryChanged(string? value) => OnPropertyChanged(nameof(IsCategoryView));
+    partial void OnOpenCategoryChanged(string? value)
+    {
+        OnPropertyChanged(nameof(IsCategoryView));
+        OnPropertyChanged(nameof(ShowHomeContent));
+        OnPropertyChanged(nameof(IsSubView));
+    }
+
+    partial void OnIsPinModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowHomeContent));
+        OnPropertyChanged(nameof(IsSubView));
+        OnPropertyChanged(nameof(SearchPlaceholder));
+        OnPropertyChanged(nameof(HintsText));
+    }
+
+    partial void OnPinCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(PinCountText));
+        OnPropertyChanged(nameof(PinAtMax));
+    }
 
     partial void OnPanelModeChanged(PanelMode value)
     {
@@ -232,6 +266,10 @@ public sealed partial class LauncherViewModel : ObservableObject
     {
         _shown = false;
         _clock?.Stop(); // en reposo no hay timer
+        IsPinMode = false; // el modo no se recuerda al volver a abrir
+        PinRows = [];
+        SelectedPinRow = null;
+        PinHasNoResults = false;
         CancelConfirm();
         _searchCts?.Cancel();
         PanelMode = PanelMode.None;
@@ -257,6 +295,13 @@ public sealed partial class LauncherViewModel : ObservableObject
     partial void OnTextChanged(string value)
     {
         CancelConfirm();
+        if (IsPinMode)
+        {
+            // Modo Anclar: la búsqueda solo filtra la lista de apps (sin prefijos ni otros providers).
+            PrefixChip = null;
+            RebuildPinList(false);
+            return;
+        }
         PrefixChip = _map.ChipFor(value);
         IsResultsMode = value.Length > 0;
         _searchCts?.Cancel();
@@ -362,6 +407,7 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     private void RefreshHome()
     {
+        if (IsPinMode) { SyncPinStates(); return; }
         var zone = ActiveZone;
         var apps = _catalog.Apps;
         var byId = new Dictionary<string, AppEntry>(apps.Count, StringComparer.Ordinal);
@@ -544,7 +590,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     /// <summary>Tab / Shift+Tab: rota entre búsqueda, anclados, recientes y categorías.</summary>
     public void CycleZone(bool backwards)
     {
-        if (IsResultsMode || IsCategoryView) return;
+        if (IsResultsMode || IsSubView) return;
         HomeZone[] order = [HomeZone.Search, HomeZone.Pinned, HomeZone.Recents, HomeZone.Categories];
         int cur = Array.IndexOf(order, ActiveZone);
         for (int step = 1; step <= order.Length; step++)
@@ -557,6 +603,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     /// <summary>↑ (delta -1) o ↓ (delta +1). Devuelve true si la tecla se consumió.</summary>
     public bool MoveVertical(int delta)
     {
+        if (IsPinMode) return MovePin(delta);
         if (IsResultsMode) return MoveResult(delta);
         switch (ActiveZone)
         {
@@ -607,6 +654,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     /// <summary>← (-1) / → (+1). Devuelve false si la tecla debe pasar al TextBox (mover el cursor).</summary>
     public bool MoveHorizontal(int delta)
     {
+        if (IsPinMode) return false;
         if (IsResultsMode) return false;
         switch (ActiveZone)
         {
@@ -689,6 +737,11 @@ public sealed partial class LauncherViewModel : ObservableObject
     /// <summary>Enter (secondary=false) o Ctrl+Enter (secondary=true).</summary>
     public void ActivateSelected(bool secondary)
     {
+        if (IsPinMode)
+        {
+            if (!secondary && SelectedPinRow is { } pr) TogglePinRow(pr);
+            return;
+        }
         if (IsResultsMode)
         {
             if (SelectedItem is not { } item) return;
@@ -712,7 +765,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     public void ActivateTile(TileVm tile)
     {
         if (tile.App is { } app) LaunchApp(app);
-        else FocusSearchRequested?.Invoke();
+        else EnterPinMode();
     }
 
     public void ActivateRecent(RecentVm r)
@@ -808,6 +861,8 @@ public sealed partial class LauncherViewModel : ObservableObject
             if (_backend.Ready.IsCompletedSuccessfully) _backend.Ready.Result.Frecency.Record(id);
             else _ = _backend.Ready.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result.Frecency.Record(id); });
         }
+        // En el modo Anclar, Anclar/Desanclar (acción extra) alterna en el lugar sin cerrar la launcher.
+        if (IsPinMode && a.IsExtra) { _ = ExecuteSafe(a); return; }
         HideRequested?.Invoke();
         _ = ExecuteSafe(a);
     }
@@ -832,6 +887,7 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     private IReadOnlyList<ActionVm> CurrentActions()
     {
+        if (IsPinMode) return SelectedPinRow?.App is { } pa ? BuildActions(MakeAppResult(pa)) : [];
         if (IsResultsMode) return SelectedItem?.Actions ?? [];
         return CurrentHomeApp() is { } app ? BuildActions(MakeAppResult(app)) : [];
     }
@@ -848,12 +904,112 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     public void TogglePin(string id)
     {
-        _settings.Update(s =>
+        if (PinPicker.Toggle(Settings.Pinned, id, MaxPinned).Blocked) return; // con el tope, anclar una más no hace nada
+        _settings.Update(s => s with { Pinned = PinPicker.Toggle(s.Pinned, id, MaxPinned).Pinned });
+        if (IsPinMode) SyncPinStates();
+    }
+
+    // --- Modo "Anclar apps" ------------------------------------------------------------------------------------
+
+    /// <summary>Clic o Enter en el tile "Anclar": abre el selector (filtra con la caja de búsqueda, que se vacía).</summary>
+    public void EnterPinMode()
+    {
+        if (IsPinMode) return;
+        if (IsPanelOpen) ClosePanel();
+        Text = "";
+        SetZone(HomeZone.Search);
+        IsPinMode = true;
+        RebuildPinList(false);
+        FocusSearchRequested?.Invoke();
+    }
+
+    /// <summary>Vuelve al Inicio con los anclados al día y el foco en la zona Anclados.</summary>
+    public void ExitPinMode()
+    {
+        if (!IsPinMode) return;
+        IsPinMode = false;
+        Text = "";
+        PinRows = [];
+        SelectedPinRow = null;
+        PinHasNoResults = false;
+        RefreshHome();
+        SetZone(Pinned.Count > 0 ? HomeZone.Pinned : HomeZone.Search, 0);
+    }
+
+    /// <summary>Esc/Backspace/breadcrumb: sale de la categoría o del modo Anclar.</summary>
+    public void GoBack()
+    {
+        if (IsPinMode) ExitPinMode();
+        else CloseCategory();
+    }
+
+    private void RebuildPinList(bool keepSelection)
+    {
+        string? keepId = keepSelection ? SelectedPinRow?.App.Id : null;
+        var pinned = new HashSet<string>(Settings.Pinned, StringComparer.Ordinal);
+        var groups = PinPicker.Group(_catalog.Apps, EffectiveCategory, Settings.CategoryOrder, Settings.HiddenCategories, Text);
+        bool dark = _appearance.IsDark;
+        var rows = new List<SelectableVm>(_catalog.Apps.Count + groups.Count);
+        PinAppRowVm? sel = null, first = null;
+        foreach (var g in groups)
         {
-            var list = s.Pinned.ToList();
-            if (!list.Remove(id) && list.Count < MaxPinned) list.Add(id);
-            return s with { Pinned = list };
-        });
+            rows.Add(new PinHeaderRowVm(g.Category, g.Apps.Count, dark));
+            foreach (var app in g.Apps)
+            {
+                var row = new PinAppRowVm(app, pinned.Contains(app.Id));
+                rows.Add(row);
+                first ??= row;
+                if (keepId is not null && app.Id == keepId) sel ??= row;
+            }
+        }
+        sel ??= first;
+        if (sel is not null) sel.IsSelected = true;
+        PinRows = rows;
+        SelectedPinRow = sel;
+        PinHasNoResults = rows.Count == 0;
+        PinCount = Settings.Pinned.Count;
+    }
+
+    /// <summary>Refleja en las filas el estado anclado/no anclado y el contador (tras alternar, o si cambian los settings).</summary>
+    private void SyncPinStates()
+    {
+        var pinned = new HashSet<string>(Settings.Pinned, StringComparer.Ordinal);
+        foreach (var r in PinRows)
+            if (r is PinAppRowVm p) p.IsPinned = pinned.Contains(p.App.Id);
+        PinCount = Settings.Pinned.Count;
+    }
+
+    public void SelectPinRow(PinAppRowVm row)
+    {
+        if (ReferenceEquals(SelectedPinRow, row)) return;
+        if (SelectedPinRow is { } old) old.IsSelected = false;
+        row.IsSelected = true;
+        SelectedPinRow = row;
+    }
+
+    /// <summary>Clic en la fila o en su botón (o Enter): alterna anclar/desanclar al instante y se queda en el modo.</summary>
+    public void TogglePinRow(PinAppRowVm row)
+    {
+        SelectPinRow(row);
+        TogglePin(row.App.Id);
+    }
+
+    private bool MovePin(int delta)
+    {
+        var rows = PinRows;
+        int cur = -1;
+        for (int i = 0; i < rows.Count; i++) if (ReferenceEquals(rows[i], SelectedPinRow)) { cur = i; break; }
+        for (int i = cur + delta; i >= 0 && i < rows.Count; i += delta)
+            if (rows[i] is PinAppRowVm next) { SelectPinRow(next); break; }
+        return true;
+    }
+
+    /// <summary>Clic derecho en una fila del modo Anclar: abre el panel de acciones de la app.</summary>
+    public void ContextPin(PinAppRowVm row)
+    {
+        if (IsPanelOpen) ClosePanel();
+        SelectPinRow(row);
+        OpenPanel();
     }
 
     /// <summary>Botón de pin de un sugerido: lo ancla.</summary>
@@ -1005,6 +1161,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     {
         if (IsPanelOpen) { ClosePanel(); return false; }
         if (Text.Length > 0) { Text = ""; return false; }
+        if (IsPinMode) { ExitPinMode(); return false; }
         if (IsCategoryView) { CloseCategory(); return false; }
         return true;
     }
