@@ -1,3 +1,5 @@
+using ZeroStart.Core.Localization;
+
 namespace ZeroStart.Core.Search;
 
 /// <summary>Prefijos de búsqueda por defecto (SPEC §Modelo de búsqueda). "cb " y "w " incluyen el espacio.</summary>
@@ -14,8 +16,8 @@ public static class SearchPrefixes
 /// <summary>Nombres de secciones con tratamiento especial en el motor.</summary>
 public static class SearchSections
 {
-    public const string Calculator = "Calculadora";
-    public const string BestMatch = "Mejor coincidencia";
+    public static string Calculator => L.T("Calculadora", "Calculator");
+    public static string BestMatch => L.T("Mejor coincidencia", "Best match");
 }
 
 /// <summary>

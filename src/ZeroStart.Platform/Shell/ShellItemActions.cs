@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -48,7 +49,7 @@ public sealed unsafe class ShellItemActions : IShellItemActions
     public Task CopyToClipboardAsync(string path, bool cut) => Task.Run(() =>
     {
         // Sin marca interna: queda en el historial del portapapeles como cualquier copia.
-        if (!ClipboardNative.OpenWithRetry(0)) throw new IOException("el portapapeles está ocupado");
+        if (!ClipboardNative.OpenWithRetry(0)) throw new IOException(L.T("el portapapeles está ocupado", "the clipboard is busy"));
         try
         {
             ClipboardNative.Empty();
@@ -66,7 +67,7 @@ public sealed unsafe class ShellItemActions : IShellItemActions
     private static string CreateShortcut(string target, string displayName)
     {
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        if (!Directory.Exists(desktop)) throw new IOException("no se encontró el Escritorio");
+        if (!Directory.Exists(desktop)) throw new IOException(L.T("no se encontró el Escritorio", "the Desktop was not found"));
         string baseName = Sanitize(displayName) + " - Acceso directo";
         string lnk = Path.Combine(desktop, baseName + ".lnk");
         for (int n = 2; File.Exists(lnk) && n < 100; n++) lnk = Path.Combine(desktop, $"{baseName} ({n}).lnk");
@@ -112,10 +113,10 @@ public sealed unsafe class ShellItemActions : IShellItemActions
         try
         {
             if (string.IsNullOrEmpty(root) || new DriveInfo(root).DriveType != DriveType.Fixed)
-                throw new IOException("este elemento no está en una unidad con Papelera");
+                throw new IOException(L.T("este elemento no está en una unidad con Papelera", "this item is not on a drive with a Recycle Bin"));
         }
-        catch (ArgumentException) { throw new IOException("este elemento no está en una unidad con Papelera"); }
-        if (!File.Exists(path) && !Directory.Exists(path)) throw new IOException("el elemento ya no existe");
+        catch (ArgumentException) { throw new IOException(L.T("este elemento no está en una unidad con Papelera", "this item is not on a drive with a Recycle Bin")); }
+        if (!File.Exists(path) && !Directory.Exists(path)) throw new IOException(L.T("el elemento ya no existe", "the item no longer exists"));
 
         IFileOperation* op = null;
         IShellItem* item = null;
@@ -129,7 +130,7 @@ public sealed unsafe class ShellItemActions : IShellItemActions
             op->PerformOperations();
             BOOL aborted = default;
             op->GetAnyOperationsAborted(&aborted);
-            if (aborted || File.Exists(path) || Directory.Exists(path)) throw new IOException("Windows no pudo enviarlo a la Papelera");
+            if (aborted || File.Exists(path) || Directory.Exists(path)) throw new IOException(L.T("Windows no pudo enviarlo a la Papelera", "Windows could not move it to the Recycle Bin"));
         }
         catch (COMException ex) { throw new IOException(ex.Message.Trim(), ex); }
         finally
@@ -146,7 +147,7 @@ public sealed unsafe class ShellItemActions : IShellItemActions
         // Diálogo de propiedades del shell (corre en su propio hilo, pero el hilo UI sigue vivo mientras está abierto).
         var before = OwnDialogs();
         if (!PInvoke.SHObjectProperties(default, SHOP_TYPE.SHOP_FILEPATH, path, null))
-            throw new IOException("Windows no pudo abrir las propiedades");
+            throw new IOException(L.T("Windows no pudo abrir las propiedades", "Windows could not open the properties"));
         // La launcher ya se ocultó y Windows activó otra ventana: el diálogo nace detrás. Se espera (hasta 3 s, solo ahora) a
         // que aparezca el diálogo nuevo y se lo trae al frente.
         _ = DialogFronter.BringNewDialogToFront(before);

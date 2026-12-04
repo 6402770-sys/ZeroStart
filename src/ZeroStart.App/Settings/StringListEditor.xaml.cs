@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -30,7 +31,7 @@ public partial class StringListEditor : UserControl
         {
             field = value;
             Input.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            AddButton.Content = value ? "Agregar carpeta…" : "Agregar";
+            AddButton.Content = value ? L.T("Agregar carpeta…", "Add folder…") : L.T("Agregar", "Add");
             Grid.SetColumn(AddButton, value ? 0 : 1);
             Grid.SetColumnSpan(AddButton, value ? 2 : 1);
             AddButton.HorizontalAlignment = value ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
@@ -59,7 +60,7 @@ public partial class StringListEditor : UserControl
     {
         if (PickFolder)
         {
-            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Elegir carpeta para indexar" };
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Elegir carpeta para indexar", "Choose a folder to index") };
             if (dlg.ShowDialog(Window.GetWindow(this)) == true) TryAdd(dlg.FolderName);
         }
         else TryAdd(Input.Text);
@@ -75,11 +76,11 @@ public partial class StringListEditor : UserControl
     private void TryAdd(string? raw)
     {
         string value = (raw ?? "").Trim();
-        if (value.Length == 0) { ShowError("Escribí un valor."); return; }
+        if (value.Length == 0) { ShowError(L.T("Escribí un valor.", "Type a value.")); return; }
         string key = Environment.ExpandEnvironmentVariables(value);
         foreach (var i in _items)
             if (string.Equals(Environment.ExpandEnvironmentVariables(i), key, StringComparison.OrdinalIgnoreCase))
-            { ShowError("Ya está en la lista."); return; }
+            { ShowError(L.T("Ya está en la lista.", "It is already in the list.")); return; }
         HideError();
         Input.Text = "";
         Commit([.. _items, value]);

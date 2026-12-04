@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using Wpf.Ui.Controls;
@@ -36,8 +37,8 @@ internal static class EntryDialogs
     /// <summary>Devuelve el snippet confirmado o null si se canceló. <paramref name="original"/> null = alta.</summary>
     public static async Task<Snippet?> EditSnippetAsync(ContentDialogHost host, IReadOnlyList<Snippet> existing, Snippet? original)
     {
-        var name = new TextBox { Text = original?.Name ?? "", PlaceholderText = "Ej. Saludo" };
-        var keyword = new TextBox { Text = original?.Keyword ?? "", PlaceholderText = "Ej. ;hola", FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas") };
+        var name = new TextBox { Text = original?.Name ?? "", PlaceholderText = L.T("Ej. Saludo", "E.g. Greeting") };
+        var keyword = new TextBox { Text = original?.Keyword ?? "", PlaceholderText = L.T("Ej. ;hola", "E.g. ;hello"), FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas") };
         var text = new TextBox
         {
             Text = original?.Text ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinLines = 6, MaxLines = 6,
@@ -46,21 +47,21 @@ internal static class EntryDialogs
         };
         var error = ErrorBlock();
         var panel = new StackPanel { Width = 440 };
-        panel.Children.Add(Label("Nombre", 0));
+        panel.Children.Add(Label(L.T("Nombre", "Name"), 0));
         panel.Children.Add(name);
-        panel.Children.Add(Label("Palabra clave"));
+        panel.Children.Add(Label(L.T("Palabra clave", "Keyword")));
         panel.Children.Add(keyword);
-        panel.Children.Add(Label("Texto"));
+        panel.Children.Add(Label(L.T("Texto", "Text")));
         panel.Children.Add(text);
         panel.Children.Add(Help("Variables: {date}, {time}, {clipboard}"));
         panel.Children.Add(error);
 
         var dlg = new ContentDialog(host)
         {
-            Title = original is null ? "Nuevo snippet" : "Editar snippet",
+            Title = original is null ? L.T("Nuevo snippet", "New snippet") : L.T("Editar snippet", "Edit snippet"),
             Content = panel,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = L.T("Guardar", "Save"),
+            CloseButtonText = L.T("Cancelar", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         bool touched = original is not null;
@@ -85,26 +86,26 @@ internal static class EntryDialogs
 
     public static async Task<Quicklink?> EditQuicklinkAsync(ContentDialogHost host, IReadOnlyList<Quicklink> existing, Quicklink? original)
     {
-        var name = new TextBox { Text = original?.Name ?? "", PlaceholderText = "Ej. Wikipedia" };
-        var keyword = new TextBox { Text = original?.Keyword ?? "", PlaceholderText = "Ej. wiki", FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas") };
-        var url = new TextBox { Text = original?.UrlTemplate ?? "", PlaceholderText = "https://es.wikipedia.org/w/index.php?search={query}" };
+        var name = new TextBox { Text = original?.Name ?? "", PlaceholderText = L.T("Ej. Wikipedia", "E.g. Wikipedia") };
+        var keyword = new TextBox { Text = original?.Keyword ?? "", PlaceholderText = L.T("Ej. wiki", "E.g. wiki"), FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas") };
+        var url = new TextBox { Text = original?.UrlTemplate ?? "", PlaceholderText = L.T("https://es.wikipedia.org/w/index.php?search={query}", "https://en.wikipedia.org/w/index.php?search={query}") };
         var error = ErrorBlock();
         var panel = new StackPanel { Width = 440 };
-        panel.Children.Add(Label("Nombre", 0));
+        panel.Children.Add(Label(L.T("Nombre", "Name"), 0));
         panel.Children.Add(name);
-        panel.Children.Add(Label("Palabra clave"));
+        panel.Children.Add(Label(L.T("Palabra clave", "Keyword")));
         panel.Children.Add(keyword);
         panel.Children.Add(Label("URL"));
         panel.Children.Add(url);
-        panel.Children.Add(Help("Usá {query} donde va la búsqueda"));
+        panel.Children.Add(Help(L.T("Usá {query} donde va la búsqueda", "Use {query} where the search goes")));
         panel.Children.Add(error);
 
         var dlg = new ContentDialog(host)
         {
-            Title = original is null ? "Nuevo quicklink" : "Editar quicklink",
+            Title = original is null ? L.T("Nuevo quicklink", "New quicklink") : L.T("Editar quicklink", "Edit quicklink"),
             Content = panel,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = L.T("Guardar", "Save"),
+            CloseButtonText = L.T("Cancelar", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         bool touched = original is not null;
@@ -134,7 +135,7 @@ internal static class EntryDialogs
             Title = title,
             Content = message,
             PrimaryButtonText = primary,
-            CloseButtonText = "Cancelar",
+            CloseButtonText = L.T("Cancelar", "Cancel"),
             DefaultButton = ContentDialogButton.Close,
             PrimaryButtonAppearance = ControlAppearance.Danger,
         };

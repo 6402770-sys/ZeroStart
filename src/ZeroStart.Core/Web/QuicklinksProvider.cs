@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using ZeroStart.Core.Clipboard;
@@ -57,7 +58,7 @@ public sealed class QuicklinksProvider : ISearchProvider
                 if (!string.Equals(e.Keyword, kw, StringComparison.OrdinalIgnoreCase) || rest.Length == 0) continue;
                 string? url = WebUrl.Build(e.Template, rest);
                 if (url is null) continue;
-                string title = WebUrl.HasPlaceholder(e.Template) ? $"Buscar «{rest}» en {e.Name}" : $"Abrir {e.Name}";
+                string title = WebUrl.HasPlaceholder(e.Template) ? L.T($"Buscar «{rest}» en {e.Name}", $"Search “{rest}” on {e.Name}") : L.T($"Abrir {e.Name}", $"Open {e.Name}");
                 hits.Add(WebResults.Create($"quicklink:{e.Name}:{rest}", title, WebUrl.Host(url), SectionName, 0.97, url, _clipboard, _start, _map));
             }
             if (hits.Count > 0) return ValueTask.FromResult<IReadOnlyList<SearchResult>>(hits);

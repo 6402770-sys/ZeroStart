@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using ZeroStart.Core.Windows;
@@ -27,11 +28,11 @@ public partial class WindowsPage : Page
         foreach (var (id, hk) in s.Windows.Hotkeys)
         {
             if (id == row.Id || !string.Equals(hk, e.Value, StringComparison.OrdinalIgnoreCase)) continue;
-            e.Error = $"Ya lo usa «{WindowCommandCatalog.Find(id)?.Title ?? id}»";
+            e.Error = L.T($"Ya lo usa «{WindowCommandCatalog.Find(id)?.Title ?? id}»", $"Already used by «{WindowCommandCatalog.Find(id)?.Title ?? id}»");
             return;
         }
         if (string.Equals(s.General.AlternateHotkey, e.Value, StringComparison.OrdinalIgnoreCase))
-            e.Error = "Ya es el atajo alternativo de ZeroStart";
+            e.Error = L.T("Ya es el atajo alternativo de ZeroStart", "Already ZeroStart's alternative shortcut");
     }
 
     private void Hotkey_Committed(object? sender, string? value)

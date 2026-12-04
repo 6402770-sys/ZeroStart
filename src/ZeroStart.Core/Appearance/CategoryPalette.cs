@@ -30,7 +30,7 @@ public static class CategoryPalette
     public static IReadOnlyDictionary<string, Rgb> Named => Colors;
 
     public static Rgb ColorOf(string? category) =>
-        category is not null && Colors.TryGetValue(category, out var c) ? c : Fallback;
+        category is not null && Colors.TryGetValue(Apps.Categories.CanonicalName(category), out var c) ? c : Fallback;
 
     public static Rgb Surface(bool dark) => dark ? DarkSurface : LightSurface;
 

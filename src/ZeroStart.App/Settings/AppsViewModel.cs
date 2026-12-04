@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ZeroStart.Core.Apps;
@@ -17,11 +18,12 @@ public sealed partial class CategoryRowVm : ObservableObject
     }
 
     public string Name { get; }
+    public string DisplayName => Categories.DisplayName(Name);
     public string Glyph { get; }
     public string CountText { get; }
     public bool IsHidden { get; }
     public string EyeGlyph => IsHidden ? "" : "";
-    public string EyeTip => IsHidden ? "Mostrar en el Inicio" : "Ocultar del Inicio";
+    public string EyeTip => IsHidden ? L.T("Mostrar en el Inicio", "Show on Home") : L.T("Ocultar del Inicio", "Hide from Home");
     public double NameOpacity => IsHidden ? 0.5 : 1;
 
     [ObservableProperty] private bool _isSelected;

@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using System.Globalization;
@@ -8,7 +9,7 @@ namespace ZeroStart.Core.Commands;
 /// <summary>Comandos del sistema (energía, sesión) y atajos a Configuración de Windows. Prefijo "&gt;".</summary>
 public sealed class SystemCommandsProvider : ISearchProvider
 {
-    public const string SectionName = "Comandos";
+    public static string SectionName => L.T("Comandos", "Commands");
     public const int GlobalResults = 5;
     public const int PrefixedResults = 50;
     public const string RunDialogTarget = "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}";
@@ -60,25 +61,34 @@ public sealed class SystemCommandsProvider : ISearchProvider
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Título, subtítulo y acción siguen al idioma; el título del otro idioma se suma a los alias, así cada comando se encuentra
+    /// por su nombre en español y en inglés sea cual sea el idioma de la interfaz.
+    /// </summary>
+    private static Command Cmd(string id, string titleEs, string titleEn, string subtitleEs, string subtitleEn, string glyph,
+        string[] aliases, string actionEs, string actionEn, Func<Task> run, bool Destructive = false, bool NeedsHibernate = false) =>
+        new(id, L.T(titleEs, titleEn), L.T(subtitleEs, subtitleEn), glyph, [.. aliases, L.T(titleEn, titleEs)],
+            L.T(actionEs, actionEn), run, Destructive, NeedsHibernate);
+
     private Command Settings(WindowsSetting s) =>
-        new(s.Id, s.Title, s.Subtitle, s.Glyph, s.Aliases, "Abrir", () => Open(s.Uri));
+        new(s.Id, s.Title, s.Subtitle, s.Glyph, s.Aliases, L.T("Abrir", "Open"), () => Open(s.Uri));
 
     private Command[] Build() =>
     [
-        new("lock", "Bloquear", "Bloquear la sesión", "\uE72E", ["lock", "bloquear pc"], "Bloquear", () => Task.Run(_power.Lock)),
-        new("sleep", "Suspender", "Suspender el equipo", "\uE708", ["sleep", "suspension"], "Suspender", () => Task.Run(_power.Sleep)),
-        new("hibernate", "Hibernar", "Hibernar el equipo", "\uE708", ["hibernate", "hibernacion"], "Hibernar", () => Task.Run(_power.Hibernate), NeedsHibernate: true),
-        new("signout", "Cerrar sesión", "Cerrar la sesión de Windows", "\uF3B1", ["sign out", "log off", "logout", "salir"], "Cerrar sesión", () => Task.Run(_power.SignOut), Destructive: true),
-        new("restart", "Reiniciar", "Reiniciar el equipo", "\uE777", ["restart", "reboot"], "Reiniciar", () => Task.Run(_power.Restart), Destructive: true),
-        new("shutdown", "Apagar", "Apagar el equipo", "\uE7E8", ["shutdown", "shut down", "power off", "poweroff"], "Apagar", () => Task.Run(_power.Shutdown), Destructive: true),
-        new("recyclebin", "Vaciar papelera", "Eliminar todo el contenido de la papelera", "\uE74D", ["empty recycle bin", "recycle bin", "trash", "papelera de reciclaje"], "Vaciar", () => Task.Run(_power.EmptyRecycleBin), Destructive: true),
+        Cmd("lock", "Bloquear", "Lock", "Bloquear la sesión", "Lock this PC", "\uE72E", ["lock", "bloquear pc"], "Bloquear", "Lock", () => Task.Run(_power.Lock)),
+        Cmd("sleep", "Suspender", "Sleep", "Suspender el equipo", "Put the computer to sleep", "\uE708", ["sleep", "suspension", "dormir"], "Suspender", "Sleep", () => Task.Run(_power.Sleep)),
+        Cmd("hibernate", "Hibernar", "Hibernate", "Hibernar el equipo", "Hibernate the computer", "\uE708", ["hibernate", "hibernacion"], "Hibernar", "Hibernate", () => Task.Run(_power.Hibernate), NeedsHibernate: true),
+        Cmd("signout", "Cerrar sesión", "Sign out", "Cerrar la sesión de Windows", "Sign out of Windows", "\uF3B1", ["sign out", "log off", "logout", "salir"], "Cerrar sesión", "Sign out", () => Task.Run(_power.SignOut), Destructive: true),
+        Cmd("restart", "Reiniciar", "Restart", "Reiniciar el equipo", "Restart the computer", "\uE777", ["restart", "reboot"], "Reiniciar", "Restart", () => Task.Run(_power.Restart), Destructive: true),
+        Cmd("shutdown", "Apagar", "Shut down", "Apagar el equipo", "Shut down the computer", "\uE7E8", ["shutdown", "shut down", "power off", "poweroff"], "Apagar", "Shut down", () => Task.Run(_power.Shutdown), Destructive: true),
+        Cmd("recyclebin", "Vaciar papelera", "Empty Recycle Bin", "Eliminar todo el contenido de la papelera", "Delete everything in the Recycle Bin", "\uE74D", ["empty recycle bin", "recycle bin", "trash", "papelera de reciclaje", "papelera"], "Vaciar", "Empty", () => Task.Run(_power.EmptyRecycleBin), Destructive: true),
 
         .. WindowsSettingsCatalog.All.Select(Settings),
 
-        new("taskmgr", "Administrador de tareas", "Ver y finalizar procesos", "\uE9D9", ["task manager", "taskmgr", "processes", "procesos"], "Abrir", () => Open("taskmgr.exe")),
-        new("control", "Panel de control", "Panel de control clásico", "\uE713", ["control panel", "control"], "Abrir", () => Open("control.exe")),
-        new("terminal", "Símbolo del sistema", "Terminal de línea de comandos", "\uE756", ["terminal", "cmd", "command prompt", "consola", "windows terminal", "powershell"], "Abrir", () => Open(_terminalAvailable() ? "wt.exe" : "cmd.exe")),
-        new("run", "Ejecutar…", "Cuadro de diálogo Ejecutar", "\uE756", ["run", "ejecutar", "run dialog"], "Abrir", () => Open(RunDialogTarget)),
+        Cmd("taskmgr", "Administrador de tareas", "Task Manager", "Ver y finalizar procesos", "View and end processes", "\uE9D9", ["task manager", "taskmgr", "processes", "procesos"], "Abrir", "Open", () => Open("taskmgr.exe")),
+        Cmd("control", "Panel de control", "Control Panel", "Panel de control clásico", "Classic Control Panel", "\uE713", ["control panel", "control"], "Abrir", "Open", () => Open("control.exe")),
+        Cmd("terminal", "Símbolo del sistema", "Command Prompt", "Terminal de línea de comandos", "Command-line terminal", "\uE756", ["terminal", "cmd", "command prompt", "consola", "windows terminal", "powershell"], "Abrir", "Open", () => Open(_terminalAvailable() ? "wt.exe" : "cmd.exe")),
+        Cmd("run", "Ejecutar…", "Run…", "Cuadro de diálogo Ejecutar", "Run dialog", "\uE756", ["run", "ejecutar", "run dialog"], "Abrir", "Open", () => Open(RunDialogTarget)),
     ];
 
     public ValueTask<IReadOnlyList<SearchResult>> QueryAsync(Query q, CancellationToken ct)
@@ -94,7 +104,7 @@ public sealed class SystemCommandsProvider : ISearchProvider
         if (nq.Length == 0)
         {
             // Todos, en orden alfabético; el score decrece para conservar ese orden.
-            var sorted = visible.OrderBy(c => c.Title, StringComparer.Create(new CultureInfo("es-AR"), true)).ToList();
+            var sorted = visible.OrderBy(c => c.Title, StringComparer.Create(L.Culture, true)).ToList();
             for (int i = 0; i < sorted.Count; i++) list.Add(ToResult(sorted[i], 0.9 - i * 0.001));
             return ValueTask.FromResult<IReadOnlyList<SearchResult>>(list);
         }

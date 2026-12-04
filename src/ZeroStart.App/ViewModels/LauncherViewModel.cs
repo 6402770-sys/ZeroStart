@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -128,7 +129,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
     [ObservableProperty] private IconRef? _openCategoryIcon;
     [ObservableProperty] private System.Windows.Media.Brush? _openCategoryBrush;
 
-    public string PinnedTitle => IsSuggestions ? "Sugeridos para anclar" : "Anclados";
+    public string PinnedTitle => IsSuggestions ? L.T("Sugeridos para anclar", "Suggested to pin") : L.T("Anclados", "Pinned");
 
     partial void OnIsSuggestionsChanged(bool value) => OnPropertyChanged(nameof(PinnedTitle));
 
@@ -165,15 +166,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
     public bool IsCategoryView => OpenCategory is not null;
     public bool ShowHomeContent => !IsCategoryView && !IsPinMode;
     public bool IsSubView => IsCategoryView || IsPinMode;
-    public string SearchPlaceholder => IsPinMode ? "Filtrar apps…" : "Buscar apps, archivos, comandos…";
-    public string PinCountText => $"{PinCount} de {MaxPinned} anclados";
+    public string SearchPlaceholder => IsPinMode ? L.T("Filtrar apps…", "Filter apps…") : L.T("Buscar apps, archivos, comandos…", "Search apps, files, commands…");
+    public string PinCountText => L.T($"{PinCount} de {MaxPinned} anclados", $"{PinCount} of {MaxPinned} pinned");
     public bool PinAtMax => PinCount >= MaxPinned;
-    public string PinLimitText => $"Llegaste al máximo de {MaxPinned}. Desanclá una para sumar otra.";
+    public string PinLimitText => L.T($"Llegaste al máximo de {MaxPinned}. Desanclá una para sumar otra.", $"You reached the maximum of {MaxPinned}. Unpin one to add another.");
     public bool IsPanelOpen => PanelMode != PanelMode.None;
     public bool PanelShowFilter => PanelMode == PanelMode.Actions;
     public bool PanelShowList => PanelMode is PanelMode.Actions or PanelMode.Power;
     public bool PanelShowRename => PanelMode == PanelMode.Rename;
-    public string PanelTitle => PanelMode switch { PanelMode.Power => "Energía", PanelMode.Rename => "Cambiar nombre", _ => "Acciones" };
+    public string PanelTitle => PanelMode switch { PanelMode.Power => L.T("Energía", "Power"), PanelMode.Rename => L.T("Cambiar nombre", "Rename"), _ => L.T("Acciones", "Actions") };
     /// <summary>Chip del atajo del panel de acciones (el efectivo, p. ej. "Ctrl K").</summary>
     public string ActionsChip => ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherActions)) ?? "";
     /// <summary>Aviso corto (2 s) que reemplaza a los atajos del footer.</summary>
@@ -184,20 +185,20 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
     public string FooterText => Notice ?? HintsText;
 
     public string HintsText => IsPinMode
-        ? "↑↓ Mover  ·  ↵ Anclar/Desanclar  ·  Esc Volver"
+        ? L.T("↑↓ Mover  ·  ↵ Anclar/Desanclar  ·  Esc Volver", "↑↓ Move  ·  ↵ Pin/Unpin  ·  Esc Back")
         : IsExploring
         ? ExploreHints()
         : IsResultsMode
-        ? $"↑↓ Mover  ·  ↵ Abrir  ·  {ActionsChip} Acciones  ·  Esc Limpiar"
-        : $"↵ Abrir  ·  {ActionsChip} Acciones";
+        ? L.T($"↑↓ Mover  ·  ↵ Abrir  ·  {ActionsChip} Acciones  ·  Esc Limpiar", $"↑↓ Move  ·  ↵ Open  ·  {ActionsChip} Actions  ·  Esc Clear")
+        : L.T($"↵ Abrir  ·  {ActionsChip} Acciones", $"↵ Open  ·  {ActionsChip} Actions");
 
     private string ExploreHints()
     {
         // Entrar: el atajo efectivo de "Explorar en ZeroStart" (Tab por defecto); sin atajo asignado no se anuncia.
         string? enter = ActionVm.FormatShortcut(_map.Optional(ShortcutIds.FileExplore));
         return enter is null
-            ? "↵ Abrir  ·  ⌫ Subir  ·  Esc Salir"
-            : $"↵ Abrir  ·  {enter} Entrar  ·  ⌫ Subir  ·  Esc Salir";
+            ? L.T("↵ Abrir  ·  ⌫ Subir  ·  Esc Salir", "↵ Open  ·  ⌫ Up  ·  Esc Exit")
+            : L.T($"↵ Abrir  ·  {enter} Entrar  ·  ⌫ Subir  ·  Esc Salir", $"↵ Open  ·  {enter} Enter folder  ·  ⌫ Up  ·  Esc Exit");
     }
 
     /// <summary>¿La tecla/modificadores coinciden con el atajo efectivo <paramref name="id"/>?</summary>
@@ -215,8 +216,11 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
 
     partial void OnActiveZoneChanged(HomeZone value) => OnPropertyChanged(nameof(IsSearchZone));
 
+    public string? OpenCategoryDisplay => OpenCategory is { } oc ? ZeroStart.Core.Apps.Categories.DisplayName(oc) : null;
+
     partial void OnOpenCategoryChanged(string? value)
     {
+        OnPropertyChanged(nameof(OpenCategoryDisplay));
         OnPropertyChanged(nameof(IsCategoryView));
         OnPropertyChanged(nameof(ShowHomeContent));
         OnPropertyChanged(nameof(IsSubView));
@@ -456,7 +460,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
                 // Va en el grupo 1, antes de "Mover a categoría…" (o del primer grupo posterior al de Abrir).
                 int at = list.FindIndex(x => x.Group > 0);
                 if (at < 0) at = list.Count;
-                list.Insert(at, new ActionVm(null, null, isPinned ? "Desanclar" : "Anclar", ActionVm.FormatShortcut(_map.For(ShortcutIds.ItemPin)),
+                list.Insert(at, new ActionVm(null, null, isPinned ? L.T("Desanclar", "Unpin") : L.T("Anclar", "Pin"), ActionVm.FormatShortcut(_map.For(ShortcutIds.ItemPin)),
                     _ => { TogglePin(r.Id); return Task.CompletedTask; }, false, true, _map.For(ShortcutIds.ItemPin), group: 1));
             }
         }
@@ -595,12 +599,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         // Orden del Inicio: Archivos, Calcular, Portapapeles, Ventanas, Comandos, Snippets (prefijos efectivos de ShortcutMap).
         (string Id, string Name, string Glyph)[] defs =
         [
-            (ShortcutIds.PrefixFiles, "Archivos", "E8A5"),
-            (ShortcutIds.PrefixCalculator, "Calcular", "E8EF"),
-            (ShortcutIds.PrefixClipboard, "Portapapeles", "E77F"),
-            (ShortcutIds.PrefixWindows, "Ventanas", "E8A7"),
-            (ShortcutIds.PrefixCommands, "Comandos", "E756"),
-            (ShortcutIds.PrefixSnippets, "Snippets", "E943"),
+            (ShortcutIds.PrefixFiles, L.T("Archivos", "Files"), "E8A5"),
+            (ShortcutIds.PrefixCalculator, L.T("Calcular", "Calculate"), "E8EF"),
+            (ShortcutIds.PrefixClipboard, L.T("Portapapeles", "Clipboard"), "E77F"),
+            (ShortcutIds.PrefixWindows, L.T("Ventanas", "Windows"), "E8A7"),
+            (ShortcutIds.PrefixCommands, L.T("Comandos", "Commands"), "E756"),
+            (ShortcutIds.PrefixSnippets, L.T("Snippets", "Snippets"), "E943"),
         ];
         var list = new List<PrefixChipVm>(defs.Length);
         foreach (var (id, name, glyph) in defs)
@@ -1219,13 +1223,13 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         // Task.Run: Suspender/Hibernar bloquean hasta que el equipo se reanuda. Las destructivas piden confirmación.
         var items = new List<ActionVm>(6)
         {
-            new(null, null, "Bloquear", null, _ => Task.Run(_power.Lock)),
-            new(null, null, "Suspender", null, _ => Task.Run(_power.Sleep)),
+            new(null, null, L.T("Bloquear", "Lock"), null, _ => Task.Run(_power.Lock)),
+            new(null, null, L.T("Suspender", "Sleep"), null, _ => Task.Run(_power.Sleep)),
         };
-        if (_power.CanHibernate) items.Add(new(null, null, "Hibernar", null, _ => Task.Run(_power.Hibernate)));
-        items.Add(new(null, null, "Cerrar sesión", null, _ => Task.Run(_power.SignOut), true));
-        items.Add(new(null, null, "Reiniciar", null, _ => Task.Run(_power.Restart), true));
-        items.Add(new(null, null, "Apagar", null, _ => Task.Run(_power.Shutdown), true));
+        if (_power.CanHibernate) items.Add(new(null, null, L.T("Hibernar", "Hibernate"), null, _ => Task.Run(_power.Hibernate)));
+        items.Add(new(null, null, L.T("Cerrar sesión", "Sign out"), null, _ => Task.Run(_power.SignOut), true));
+        items.Add(new(null, null, L.T("Reiniciar", "Restart"), null, _ => Task.Run(_power.Restart), true));
+        items.Add(new(null, null, L.T("Apagar", "Shut down"), null, _ => Task.Run(_power.Shutdown), true));
         _panelAll = items;
         PanelFilter = "";
         PanelMode = PanelMode.Power;
@@ -1344,7 +1348,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IActionHost
         }
         catch (Exception ex)
         {
-            RenameError = $"No se pudo cambiar el nombre ({ex.Message.TrimEnd('.', ' ')}).";
+            RenameError = L.T($"No se pudo cambiar el nombre ({ex.Message.TrimEnd('.', ' ')}).", $"Could not rename ({ex.Message.TrimEnd('.', ' ')}).");
         }
         finally { Interlocked.Exchange(ref _renaming, 0); }
     }

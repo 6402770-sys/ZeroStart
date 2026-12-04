@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
@@ -78,7 +79,7 @@ public sealed class AppsProvider : ISearchProvider
             var (app, score) = hits[i];
             string category = overrides is not null && overrides.TryGetValue(app.Id, out var c) && !string.IsNullOrWhiteSpace(c)
                 ? c : app.Category;
-            list.Add(new SearchResult(app.Id, app.Name, category, app.Icon, SectionName, score, BuildActions(app, _launcher, _settingsLauncher, _map, _shell, _clipboard)));
+            list.Add(new SearchResult(app.Id, app.Name, Categories.DisplayName(category), app.Icon, SectionName, score, BuildActions(app, _launcher, _settingsLauncher, _map, _shell, _clipboard)));
         }
         return new(list);
     }
@@ -97,54 +98,54 @@ public sealed class AppsProvider : ISearchProvider
         map ??= ShortcutMap.Default;
         var actions = new List<ResultAction>(8)
         {
-            new("Abrir", null, _ => launcher.LaunchAsync(app)),
+            new(L.T("Abrir", "Open"), null, _ => launcher.LaunchAsync(app)),
         };
         if (app.HasTargetFile)
         {
-            actions.Add(new("Ejecutar como administrador", map.For(ShortcutIds.AppRunAsAdmin),
+            actions.Add(new(L.T("Ejecutar como administrador", "Run as administrator"), map.For(ShortcutIds.AppRunAsAdmin),
                 _ => launcher.LaunchAsync(app, runAsAdmin: true)));
-            actions.Add(new("Abrir ubicación del archivo", map.For(ShortcutIds.AppOpenLocation),
+            actions.Add(new(L.T("Abrir ubicación del archivo", "Open file location"), map.For(ShortcutIds.AppOpenLocation),
                 _ => launcher.OpenLocationAsync(app)));
         }
         if (settingsLauncher is not null)
-            actions.Add(new("Mover a categoría…", map.For(ShortcutIds.AppMoveCategory),
+            actions.Add(new(L.T("Mover a categoría…", "Move to category…"), map.For(ShortcutIds.AppMoveCategory),
                 _ => { settingsLauncher.Open(SettingsPage.Apps, app.Id); return Task.CompletedTask; }, Group: 1));
 
         bool shellItems = shell is not null && !app.IsPackaged;
         if (shellItems)
         {
             // Ruta de acceso: el exe de destino; si no se conoce, la del .lnk del Menú Inicio (se busca al ejecutar).
-            actions.Add(new("Copiar como ruta de acceso", map.Optional(ShortcutIds.CopyExtra), async _ =>
+            actions.Add(new(L.T("Copiar como ruta de acceso", "Copy as path"), map.Optional(ShortcutIds.CopyExtra), async _ =>
             {
                 string? path = app.HasTargetFile ? app.TargetPath : await Task.Run(() => shell!.FindStartMenuLink(app.Name));
                 if (path is not null && clipboard is not null) await clipboard.SetTextAsync(path);
             }, Group: 2));
-            actions.Add(new("Crear acceso directo", map.Optional(ShortcutIds.FileCreateShortcut), async ctx =>
+            actions.Add(new(L.T("Crear acceso directo", "Create shortcut"), map.Optional(ShortcutIds.FileCreateShortcut), async ctx =>
             {
                 string? target = app.HasTargetFile ? app.TargetPath : await Task.Run(() => shell!.FindStartMenuLink(app.Name));
-                if (target is null) { ctx.Host?.Notify("No se encontró el programa para crear el acceso directo."); return; }
+                if (target is null) { ctx.Host?.Notify(L.T("No se encontró el programa para crear el acceso directo.", "Could not find the program to create the shortcut.")); return; }
                 try
                 {
                     await shell!.CreateDesktopShortcutAsync(target, app.Name).ConfigureAwait(false);
-                    ctx.Host?.Notify("Acceso directo creado en el Escritorio.");
+                    ctx.Host?.Notify(L.T("Acceso directo creado en el Escritorio.", "Shortcut created on the Desktop."));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    ctx.Host?.Notify($"No se pudo crear el acceso directo ({ex.Message.TrimEnd('.', ' ')}).");
+                    ctx.Host?.Notify(L.T($"No se pudo crear el acceso directo ({ex.Message.TrimEnd('.', ' ')}).", $"Could not create the shortcut ({ex.Message.TrimEnd('.', ' ')})."));
                 }
             }, Group: 2, After: AfterAction.Stay));
         }
         // Destructive: en MSIX queda segunda (Ctrl+Enter), así pide confirmación en vez de ejecutarse directo.
-        actions.Add(new("Desinstalar", null, _ => launcher.UninstallAsync(app), Destructive: true, Group: 2));
+        actions.Add(new(L.T("Desinstalar", "Uninstall"), null, _ => launcher.UninstallAsync(app), Destructive: true, Group: 2));
         if (shellItems)
         {
             // Propiedades y menú real sobre el .lnk del Menú Inicio (si no hay, sobre el exe de destino).
             Task<string?> Link() => Task.Run(() => shell!.FindStartMenuLink(app.Name) ?? (app.HasTargetFile ? app.TargetPath : null));
-            actions.Add(new("Propiedades", map.Optional(ShortcutIds.FileProperties), async _ =>
+            actions.Add(new(L.T("Propiedades", "Properties"), map.Optional(ShortcutIds.FileProperties), async _ =>
             {
                 if (await Link() is { } p) await shell!.ShowPropertiesAsync(p);
             }, Group: 3));
-            actions.Add(new("Mostrar más opciones", map.Optional(ShortcutIds.FileMoreOptions), async ctx =>
+            actions.Add(new(L.T("Mostrar más opciones", "Show more options"), map.Optional(ShortcutIds.FileMoreOptions), async ctx =>
             {
                 if (ctx.Host is { } host && await Link() is { } p) await host.ShowShellMenuAsync(p);
             }, Group: 3, After: AfterAction.Stay));

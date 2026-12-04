@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using Wpf.Ui.Tray.Controls;
@@ -12,11 +13,11 @@ public sealed class TrayService : IDisposable
     public TrayService(LauncherWindow launcher, ISettingsLauncher settingsLauncher)
     {
         var menu = new ContextMenu();
-        var show = new MenuItem { Header = "Mostrar" };
+        var show = new MenuItem { Header = L.T("Mostrar", "Show") };
         show.Click += (_, _) => launcher.Toggle();
-        var settings = new MenuItem { Header = "Configuración" };
+        var settings = new MenuItem { Header = L.T("Configuración", "Settings") };
         settings.Click += (_, _) => settingsLauncher.Open();
-        var exit = new MenuItem { Header = "Salir" };
+        var exit = new MenuItem { Header = L.T("Salir", "Exit") };
         exit.Click += (_, _) => Application.Current.Shutdown();
         menu.Items.Add(show);
         menu.Items.Add(settings);

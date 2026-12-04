@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Settings;
 using ZeroStart.Core.Snippets;
 
@@ -9,22 +10,22 @@ public static class QuicklinkCrud
     /// <summary>Devuelve null si es válido. <paramref name="originalKeyword"/> = keyword del que se edita (null al agregar).</summary>
     public static string? Validate(IReadOnlyList<Quicklink> existing, Quicklink candidate, string? originalKeyword = null)
     {
-        if (string.IsNullOrWhiteSpace(candidate.Name)) return "El nombre no puede estar vacío.";
+        if (string.IsNullOrWhiteSpace(candidate.Name)) return L.T("El nombre no puede estar vacío.", "The name cannot be empty.");
         string kw = candidate.Keyword ?? "";
-        if (kw.Length == 0) return "La palabra clave no puede estar vacía.";
+        if (kw.Length == 0) return L.T("La palabra clave no puede estar vacía.", "The keyword cannot be empty.");
         foreach (char c in kw)
-            if (char.IsWhiteSpace(c) || char.IsControl(c)) return "La palabra clave no puede tener espacios.";
+            if (char.IsWhiteSpace(c) || char.IsControl(c)) return L.T("La palabra clave no puede tener espacios.", "The keyword cannot contain spaces.");
         string url = candidate.UrlTemplate?.Trim() ?? "";
-        if (url.Length == 0) return "La URL no puede estar vacía.";
+        if (url.Length == 0) return L.T("La URL no puede estar vacía.", "The URL cannot be empty.");
         if (!Uri.TryCreate(url.Replace(WebUrl.Placeholder, "x", StringComparison.Ordinal), UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            return "La URL debe empezar con http:// o https://.";
+            return L.T("La URL debe empezar con http:// o https://.", "The URL must start with http:// or https://.");
         if (!url.Contains(WebUrl.Placeholder, StringComparison.Ordinal))
-            return "La URL debe incluir {query} donde va la búsqueda.";
+            return L.T("La URL debe incluir {query} donde va la búsqueda.", "The URL must include {query} where the search goes.");
         foreach (var q in existing)
         {
             if (originalKeyword is not null && string.Equals(q.Keyword, originalKeyword, StringComparison.OrdinalIgnoreCase)) continue;
-            if (string.Equals(q.Keyword, kw, StringComparison.OrdinalIgnoreCase)) return "Ya existe un quicklink con esa palabra clave.";
+            if (string.Equals(q.Keyword, kw, StringComparison.OrdinalIgnoreCase)) return L.T("Ya existe un quicklink con esa palabra clave.", "A quicklink with that keyword already exists.");
         }
         return null;
     }
@@ -38,7 +39,7 @@ public static class QuicklinkCrud
     public static SnippetEditResult Update(AppSettings settings, string originalKeyword, Quicklink updated)
     {
         int index = IndexOf(settings.Quicklinks, originalKeyword);
-        if (index < 0) return SnippetEditResult.Fail("No se encontró el quicklink.");
+        if (index < 0) return SnippetEditResult.Fail(L.T("No se encontró el quicklink.", "Quicklink not found."));
         var n = Normalize(updated);
         if (Validate(settings.Quicklinks, n, originalKeyword) is { } error) return SnippetEditResult.Fail(error);
         var list = settings.Quicklinks.ToList();
@@ -49,7 +50,7 @@ public static class QuicklinkCrud
     public static SnippetEditResult Remove(AppSettings settings, string keyword)
     {
         int index = IndexOf(settings.Quicklinks, keyword);
-        if (index < 0) return SnippetEditResult.Fail("No se encontró el quicklink.");
+        if (index < 0) return SnippetEditResult.Fail(L.T("No se encontró el quicklink.", "Quicklink not found."));
         var list = settings.Quicklinks.ToList();
         list.RemoveAt(index);
         return SnippetEditResult.Success(settings with { Quicklinks = list });

@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Diagnostics;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
@@ -14,7 +15,7 @@ namespace ZeroStart.Core.Files;
 public sealed class FileActions
 {
     /// <summary>Título de la acción que entra a una carpeta dentro de la launcher (F5d).</summary>
-    public const string ExploreTitle = "Explorar en ZeroStart";
+    public static string ExploreTitle => L.T("Explorar en ZeroStart", "Explore in ZeroStart");
 
     private static readonly string[] AdminExtensions = [".exe", ".msi", ".bat", ".cmd", ".ps1", ".lnk"];
 
@@ -58,47 +59,47 @@ public sealed class FileActions
         Shortcut? Sc(string id) => _map.Optional(id);
 
         // Grupo 0: abrir.
-        Add(new("Abrir", new Shortcut(false, false, false, "Enter"), _ => Run(Open(path))));
+        Add(new(L.T("Abrir", "Open"), new Shortcut(false, false, false, "Enter"), _ => Run(Open(path))));
         if (isDir)
             Add(new(ExploreTitle, exploreShortcut ? Sc(ShortcutIds.FileExplore) : null,
                 ctx => { ctx.Host?.ExploreFolder(path); return Task.CompletedTask; }, After: AfterAction.Stay));
         if (!isDir && CanRunAsAdmin(path))
-            Add(new("Ejecutar como administrador", Sc(ShortcutIds.AppRunAsAdmin), _ => Run(RunAsAdmin(path))));
+            Add(new(L.T("Ejecutar como administrador", "Run as administrator"), Sc(ShortcutIds.AppRunAsAdmin), _ => Run(RunAsAdmin(path))));
         if (!isDir)
-            Add(new("Abrir con…", Sc(ShortcutIds.FileOpenWith), _ => Run(OpenWith(path))));
+            Add(new(L.T("Abrir con…", "Open with…"), Sc(ShortcutIds.FileOpenWith), _ => Run(OpenWith(path))));
         if (!isDir)
-            Add(new("Abrir ubicación del archivo", Sc(ShortcutIds.AppOpenLocation), _ => Run(ShowInExplorer(path)), Secondary: true));
+            Add(new(L.T("Abrir ubicación del archivo", "Open file location"), Sc(ShortcutIds.AppOpenLocation), _ => Run(ShowInExplorer(path)), Secondary: true));
         if (isDir && _shell?.TerminalAvailable == true)
-            Add(new("Abrir en Terminal", Sc(ShortcutIds.FileOpenTerminal), _ => Run(OpenInTerminal(path))));
+            Add(new(L.T("Abrir en Terminal", "Open in Terminal"), Sc(ShortcutIds.FileOpenTerminal), _ => Run(OpenInTerminal(path))));
         if (!isDir && IsEditableText(path))
-            Add(new("Editar en el Bloc de notas", Sc(ShortcutIds.FileEditNotepad), _ => Run(EditInNotepad(path))));
+            Add(new(L.T("Editar en el Bloc de notas", "Edit in Notepad"), Sc(ShortcutIds.FileEditNotepad), _ => Run(EditInNotepad(path))));
 
         // Grupo 1: copiar.
-        Add(new("Copiar como ruta de acceso", Sc(ShortcutIds.CopyExtra), _ => _clipboard.SetTextAsync(path), Group: 1));
+        Add(new(L.T("Copiar como ruta de acceso", "Copy as path"), Sc(ShortcutIds.CopyExtra), _ => _clipboard.SetTextAsync(path), Group: 1));
         if (_shell is not null)
         {
-            Add(new("Copiar", Sc(ShortcutIds.FileCopy), _ => _shell.CopyToClipboardAsync(path, cut: false), Group: 1));
-            Add(new("Cortar", Sc(ShortcutIds.FileCut), _ => _shell.CopyToClipboardAsync(path, cut: true), Group: 1));
+            Add(new(L.T("Copiar", "Copy"), Sc(ShortcutIds.FileCopy), _ => _shell.CopyToClipboardAsync(path, cut: false), Group: 1));
+            Add(new(L.T("Cortar", "Cut"), Sc(ShortcutIds.FileCut), _ => _shell.CopyToClipboardAsync(path, cut: true), Group: 1));
         }
 
         // Grupo 2: cambiar nombre, acceso directo, eliminar.
-        Add(new("Cambiar nombre", Sc(ShortcutIds.FileRename), _ => Task.CompletedTask, Group: 2,
+        Add(new(L.T("Cambiar nombre", "Rename"), Sc(ShortcutIds.FileRename), _ => Task.CompletedTask, Group: 2,
             After: AfterAction.Refresh, Edit: RenameEdit(path, isDir)));
         if (isDir && _shell is not null)
-            Add(new("Anclar a Acceso rápido", Sc(ShortcutIds.FilePinQuickAccess), _ => _shell.PinToQuickAccessAsync(path), Group: 2));
+            Add(new(L.T("Anclar a Acceso rápido", "Pin to Quick access"), Sc(ShortcutIds.FilePinQuickAccess), _ => _shell.PinToQuickAccessAsync(path), Group: 2));
         if (_shell is not null)
         {
-            Add(new("Crear acceso directo", Sc(ShortcutIds.FileCreateShortcut),
+            Add(new(L.T("Crear acceso directo", "Create shortcut"), Sc(ShortcutIds.FileCreateShortcut),
                 ctx => CreateShortcut(ctx, path), Group: 2, After: AfterAction.Stay));
-            Add(new("Eliminar", Sc(ShortcutIds.FileDelete), ctx => Recycle(ctx, path), Destructive: true, Group: 2,
+            Add(new(L.T("Eliminar", "Delete"), Sc(ShortcutIds.FileDelete), ctx => Recycle(ctx, path), Destructive: true, Group: 2,
                 After: AfterAction.Refresh));
         }
 
         // Grupo 3: propiedades y menú real.
         if (_shell is not null)
         {
-            Add(new("Propiedades", Sc(ShortcutIds.FileProperties), _ => _shell.ShowPropertiesAsync(path), Group: 3));
-            Add(new("Mostrar más opciones", Sc(ShortcutIds.FileMoreOptions), ctx => ShowMoreOptions(ctx, path), Group: 3,
+            Add(new(L.T("Propiedades", "Properties"), Sc(ShortcutIds.FileProperties), _ => _shell.ShowPropertiesAsync(path), Group: 3));
+            Add(new(L.T("Mostrar más opciones", "Show more options"), Sc(ShortcutIds.FileMoreOptions), ctx => ShowMoreOptions(ctx, path), Group: 3,
                 After: AfterAction.Stay));
         }
         return list;
@@ -131,11 +132,11 @@ public sealed class FileActions
         {
             string name = Path.GetFileName(path);
             await _shell!.CreateDesktopShortcutAsync(path, name.Length > 0 ? name : path).ConfigureAwait(false);
-            ctx.Host?.Notify("Acceso directo creado en el Escritorio.");
+            ctx.Host?.Notify(L.T("Acceso directo creado en el Escritorio.", "Shortcut created on the Desktop."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ctx.Host?.Notify($"No se pudo crear el acceso directo ({ex.Message.TrimEnd('.', ' ')}).");
+            ctx.Host?.Notify(L.T($"No se pudo crear el acceso directo ({ex.Message.TrimEnd('.', ' ')}).", $"Could not create the shortcut ({ex.Message.TrimEnd('.', ' ')})."));
         }
     }
 
@@ -148,7 +149,7 @@ public sealed class FileActions
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ctx.Host?.Notify($"No se pudo enviar a la Papelera ({ex.Message.TrimEnd('.', ' ')}).");
+            ctx.Host?.Notify(L.T($"No se pudo enviar a la Papelera ({ex.Message.TrimEnd('.', ' ')}).", $"Could not move to the Recycle Bin ({ex.Message.TrimEnd('.', ' ')})."));
         }
     }
 

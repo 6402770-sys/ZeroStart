@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -31,13 +32,13 @@ public partial class ShortcutsPage : Page
         InitializeComponent();
         Keys.ItemsSource = new Row[]
         {
-            new(["↑", "↓"], "Mover la selección"),
-            new(["←", "→"], "Moverse en la grilla de apps"),
-            new(["Tab"], "Cambiar de zona en el Inicio o entrar a una carpeta"),
-            new(["Enter"], "Ejecutar la acción principal"),
-            new(["Esc"], "Limpiar el texto o cerrar"),
-            new(["⌫"], "Volver (categoría, Anclar apps) o subir de carpeta"),
-            new(["Ctrl", "1…9"], "Abrir la app anclada N"),
+            new(["↑", "↓"], L.T("Mover la selección", "Move the selection")),
+            new(["←", "→"], L.T("Moverse en la grilla de apps", "Move around the apps grid")),
+            new(["Tab"], L.T("Cambiar de zona en el Inicio o entrar a una carpeta", "Switch zones on Home or enter a folder")),
+            new(["Enter"], L.T("Ejecutar la acción principal", "Run the main action")),
+            new(["Esc"], L.T("Limpiar el texto o cerrar", "Clear the text or close")),
+            new(["⌫"], L.T("Volver (categoría, Anclar apps) o subir de carpeta", "Go back (category, Pin apps) or go up a folder")),
+            new(["Ctrl", "1…9"], L.T("Abrir la app anclada N", "Open pinned app N")),
         };
         foreach (var d in ShortcutCatalog.Prefixes) PrefixPanel.Children.Add(BuildPrefix(d));
         foreach (var d in ShortcutCatalog.Actions) ActionPanel.Children.Add(BuildAction(d));
@@ -77,12 +78,12 @@ public partial class ShortcutsPage : Page
         var visible = new TextBlock { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, MinWidth = 48, TextAlignment = TextAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         visible.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        var reset = ResetButton("Restablecer");
+        var reset = ResetButton(L.T("Restablecer", "Reset"));
         var error = ErrorBlock();
         var card = new SettingCard
         {
             Title = def.Title,
-            Description = $"{def.Description}. Por defecto: {Visible(def.Default)}",
+            Description = L.T($"{def.Description}. Por defecto: {Visible(def.Default)}", $"{def.Description}. Default: {Visible(def.Default)}"),
         };
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(visible);
@@ -137,7 +138,7 @@ public partial class ShortcutsPage : Page
     {
         var map = _ctx.Shortcuts;
         var hk = new HotkeyBox { ActionMode = true, Suspender = _ctx.Hotkeys, VerticalAlignment = VerticalAlignment.Center };
-        var reset = ResetButton("Restablecer");
+        var reset = ResetButton(L.T("Restablecer", "Reset"));
         var card = new SettingCard { Title = def.Title };
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(hk);
@@ -186,8 +187,8 @@ public partial class ShortcutsPage : Page
 
     private async void ResetAll_Click(object sender, RoutedEventArgs e)
     {
-        if (!await EntryDialogs.ConfirmAsync(_host, "Restablecer atajos",
-                "Se van a restaurar todos los prefijos y atajos a sus valores por defecto.", "Restablecer")) return;
+        if (!await EntryDialogs.ConfirmAsync(_host, L.T("Restablecer atajos", "Reset shortcuts"),
+                L.T("Se van a restaurar todos los prefijos y atajos a sus valores por defecto.", "All prefixes and shortcuts will be restored to their defaults."), L.T("Restablecer", "Reset"))) return;
         _ctx.Update(s => s with { Shortcuts = new ShortcutSettings() });
         OnMapChanged();
     }

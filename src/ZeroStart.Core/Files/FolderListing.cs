@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Globalization;
 using System.IO.Enumeration;
 using ZeroStart.Core.Search;
@@ -55,7 +56,7 @@ public static class FolderListing
     /// <summary>Mismo piso que el fuzzy de apps: el filtro por subsecuencia suelta sin esto trae ruido.</summary>
     public const float MinScore = 0.45f;
 
-    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("es-AR");
+    private static CultureInfo Culture => L.Culture;
 
     /// <summary>
     /// Enumera <paramref name="folder"/> (sin ocultos ni de sistema, como el Explorador por defecto). Debe correr fuera del hilo UI;
@@ -171,9 +172,9 @@ public static class FolderListing
     /// <summary>Texto de error en lugar de la lista, o null si hay elementos que mostrar.</summary>
     public static string? EmptyMessage(FolderContents c) => c.Error switch
     {
-        FolderError.NotFound => "La carpeta no existe.",
-        FolderError.AccessDenied => "No hay permiso para ver esta carpeta.",
-        _ => c.Total == 0 ? "Carpeta vacía." : null,
+        FolderError.NotFound => L.T("La carpeta no existe.", "The folder does not exist."),
+        FolderError.AccessDenied => L.T("No hay permiso para ver esta carpeta.", "You do not have permission to view this folder."),
+        _ => c.Total == 0 ? L.T("Carpeta vacía.", "Empty folder.") : null,
     };
 
     /// <summary>Encabezado de sección: "{carpeta} · {N} elementos", o "Mostrando 5.000 de {N}…" si se aplicó el tope.</summary>
@@ -181,8 +182,12 @@ public static class FolderListing
     {
         string name = ExplorePath.DisplayName(folder);
         if (c.Truncated)
-            return string.Create(Culture, $"{name} · Mostrando {c.Entries.Count:N0} de {c.Total:N0}…");
-        return string.Create(Culture, $"{name} · {shown:N0} {(shown == 1 ? "elemento" : "elementos")}");
+            return L.IsEnglish
+                ? string.Create(Culture, $"{name} · Showing {c.Entries.Count:N0} of {c.Total:N0}…")
+                : string.Create(Culture, $"{name} · Mostrando {c.Entries.Count:N0} de {c.Total:N0}…");
+        return L.IsEnglish
+            ? string.Create(Culture, $"{name} · {shown:N0} {(shown == 1 ? "item" : "items")}")
+            : string.Create(Culture, $"{name} · {shown:N0} {(shown == 1 ? "elemento" : "elementos")}");
     }
 
     /// <summary>"Carpeta · modificada hace 3 días" o "1,2 MB · modificado hace 2 h".</summary>
@@ -190,20 +195,20 @@ public static class FolderListing
     {
         string when = Ago(nowUtc - e.ModifiedUtc);
         return e.IsDir
-            ? "Carpeta · modificada " + when
-            : FormatSize(e.Size) + " · modificado " + when;
+            ? L.T("Carpeta · modificada ", "Folder · modified ") + when
+            : FormatSize(e.Size) + L.T(" · modificado ", " · modified ") + when;
     }
 
     private static string Ago(TimeSpan d)
     {
-        if (d < TimeSpan.FromMinutes(1)) return "ahora";
-        if (d < TimeSpan.FromHours(1)) return $"hace {(int)d.TotalMinutes} min";
-        if (d < TimeSpan.FromHours(24)) return $"hace {(int)d.TotalHours} h";
-        if (d < TimeSpan.FromHours(48)) return "ayer";
+        if (d < TimeSpan.FromMinutes(1)) return L.T("ahora", "just now");
+        if (d < TimeSpan.FromHours(1)) return L.T($"hace {(int)d.TotalMinutes} min", $"{(int)d.TotalMinutes} min ago");
+        if (d < TimeSpan.FromHours(24)) return L.T($"hace {(int)d.TotalHours} h", $"{(int)d.TotalHours} h ago");
+        if (d < TimeSpan.FromHours(48)) return L.T("ayer", "yesterday");
         int days = (int)d.TotalDays;
-        if (days < 60) return $"hace {days} días";
-        if (days < 730) return $"hace {days / 30} meses";
-        return $"hace {days / 365} años";
+        if (days < 60) return L.T($"hace {days} días", $"{days} days ago");
+        if (days < 730) return L.T($"hace {days / 30} meses", $"{days / 30} months ago");
+        return L.T($"hace {days / 365} años", $"{days / 365} years ago");
     }
 
     /// <summary>Tamaño legible en base 1024 con coma decimal ("512 B", "1,2 MB", "340 KB").</summary>

@@ -9,6 +9,11 @@ docs/PLAN.md — tareas, tiers y estado
 docs/RESEARCH.md — análisis REA de Raycast para Windows y cómo se traduce a ZeroStart
 src/ZeroStart.Core/ — sin WPF ni Win32: modelos, búsqueda, storage
 src/ZeroStart.Core/AppPaths.cs — rutas de datos en %LOCALAPPDATA%\ZeroStart (EnsureCreated)
+src/ZeroStart.Core/Localization/L.cs — idioma de la UI (es/en): L.T(es, en), L.Culture, Resolve("System"|"es"|"en"); se fija una vez al arrancar
+src/ZeroStart.Core/Localization/LangCache.cs — cache por idioma para catálogos con textos L.T (se reconstruye si cambia el idioma; no se evalúa al inicializar el tipo)
+src/ZeroStart.App/Loc.cs — markup extension {l:T 'es', 'en'} para textos de XAML
+tests/ZeroStart.Core.Tests/Localization/LTests.cs — tests de L y la colección sin paralelismo "Idioma global" para tests en inglés
+tests/ZeroStart.Core.Tests/Localization/EnglishTextsTests.cs — textos visibles de Core en inglés (acciones, carpeta, saludo, comandos) y búsqueda en ambos idiomas
 src/ZeroStart.Core/Search/ — contrato de búsqueda (solo interfaces y records): ISearchProvider, ISearchEngine, Query, SearchResult, ResultAction, Shortcut, IconRef, ActionContext
 src/ZeroStart.Platform/ — Win32 vía CsWin32 (NativeMethods.txt / NativeMethods.json)
 src/ZeroStart.Platform/Memory/WorkingSet.cs — recorte del working set del proceso

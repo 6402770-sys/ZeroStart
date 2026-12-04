@@ -99,10 +99,11 @@ public partial class App : Application
         _services.GetRequiredService<IShellItemActions>();
 
         _services.GetRequiredService<SettingsStore>().Load();
+        var general = _services.GetRequiredService<SettingsStore>().Current.General;
+        // Idioma: se fija antes de BackendLoader (arma los proveedores en el pool) y de crear ventanas: los catálogos y el XAML lo leen.
+        ZeroStart.Core.Localization.L.Set(ZeroStart.Core.Localization.L.Resolve(general.Language, System.Globalization.CultureInfo.CurrentUICulture));
         _services.GetRequiredService<BackendLoader>(); // arranca la carga de frecencia en un hilo del pool
         IconImageCache.Instance = _services.GetRequiredService<IconImageCache>();
-
-        var general = _services.GetRequiredService<SettingsStore>().Current.General;
         // Modo de render del proceso (se fija acá, antes de crear la primera ventana): Sólido = software (sin D3D: ahorra
         // decenas de MB de private bytes); Acrílico/Mica = hardware, para que el fondo del sistema se vea.
         // Cambiar entre Sólido y los otros pide reiniciar (AppearanceService.RestartRequired + AppRestart).

@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -36,7 +37,7 @@ public partial class OnboardingWindow : FluentWindow
         BuildChips(shortcuts);
         string alt = store.Current.General.AlternateHotkey;
         if (string.IsNullOrWhiteSpace(alt)) AltHint.Visibility = Visibility.Collapsed;
-        else AltHint.Text = $"También podés abrirlo con {alt}.";
+        else AltHint.Text = L.T($"También podés abrirlo con {alt}.", $"You can also open it with {alt}.");
         nint hwnd = new WindowInteropHelper(this).EnsureHandle();
         WindowCentering.CenterOnCursorMonitor(hwnd, Width, Height);
         WindowAppearance.Attach(this, BackdropTint, appearance);
@@ -54,10 +55,10 @@ public partial class OnboardingWindow : FluentWindow
     {
         (string Id, string Name, string Glyph)[] defs =
         [
-            (ShortcutIds.PrefixFiles, "Archivos", ""),
-            (ShortcutIds.PrefixCalculator, "Calcular", ""),
-            (ShortcutIds.PrefixClipboard, "Portapapeles", ""),
-            (ShortcutIds.PrefixCommands, "Comandos", ""),
+            (ShortcutIds.PrefixFiles, L.T("Archivos", "Files"), ""),
+            (ShortcutIds.PrefixCalculator, L.T("Calcular", "Calculate"), ""),
+            (ShortcutIds.PrefixClipboard, L.T("Portapapeles", "Clipboard"), ""),
+            (ShortcutIds.PrefixCommands, L.T("Comandos", "Commands"), ""),
         ];
         foreach (var (id, name, glyph) in defs)
         {

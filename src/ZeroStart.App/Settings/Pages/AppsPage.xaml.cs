@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -147,10 +148,10 @@ public partial class AppsPage : Page
             PlacementTarget = fe, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
             FontFamily = TextFont, FontSize = 14,
         };
-        var move = TextItem("Mover a");
+        var move = TextItem(L.T("Mover a", "Move to"));
         foreach (var cat in _vm.Categories)
         {
-            var item = TextItem(cat.Name);
+            var item = TextItem(cat.DisplayName);
             item.Icon = GlyphIcon(cat.Glyph);
             item.IsEnabled = !string.Equals(cat.Name, app.Category, StringComparison.OrdinalIgnoreCase);
             string target = cat.Name;
@@ -160,7 +161,7 @@ public partial class AppsPage : Page
         menu.Items.Add(move);
         if (app.IsMoved)
         {
-            var reset = TextItem("Restablecer categoría");
+            var reset = TextItem(L.T("Restablecer categoría", "Reset category"));
             reset.Click += (_, _) => _vm.ResetApp(app.Id);
             menu.Items.Add(reset);
         }

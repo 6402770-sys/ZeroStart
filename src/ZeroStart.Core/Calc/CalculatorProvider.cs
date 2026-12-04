@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using System.Globalization;
 using ZeroStart.Core.Clipboard;
@@ -53,8 +54,8 @@ public sealed class CalculatorProvider : ISearchProvider
                 SearchSections.Calculator,
                 1.0,
                 [
-                    new ResultAction("Copiar resultado", new Shortcut(false, false, false, "Enter"), _ => _clipboard.SetTextAsync(title)),
-                    new ResultAction("Copiar expresión", _map.For(ShortcutIds.CopyExtra), _ => _clipboard.SetTextAsync(expression)),
+                    new ResultAction(L.T("Copiar resultado", "Copy result"), new Shortcut(false, false, false, "Enter"), _ => _clipboard.SetTextAsync(title)),
+                    new ResultAction(L.T("Copiar expresión", "Copy expression"), _map.For(ShortcutIds.CopyExtra), _ => _clipboard.SetTextAsync(expression)),
                 ]);
             return new ValueTask<IReadOnlyList<SearchResult>>([result]);
         }

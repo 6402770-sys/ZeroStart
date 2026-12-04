@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using System.Globalization;
 using ZeroStart.Core.Clipboard;
@@ -93,9 +94,9 @@ public sealed class SnippetsProvider : ISearchProvider
         SectionName,
         score,
         [
-            new ResultAction("Pegar", new Shortcut(false, false, false, "Enter"),
+            new ResultAction(L.T("Pegar", "Paste"), new Shortcut(false, false, false, "Enter"),
                 _ => _paste.PasteTextAsync(Expand(s), restoreOriginal: true)),
-            new ResultAction("Copiar", _map.For(ShortcutIds.LauncherSecondary),
+            new ResultAction(L.T("Copiar", "Copy"), _map.For(ShortcutIds.LauncherSecondary),
                 _ => _clipboard.SetTextAsync(Expand(s))),
         ]);
 

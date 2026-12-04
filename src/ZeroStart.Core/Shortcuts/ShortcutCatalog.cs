@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Search;
 
 namespace ZeroStart.Core.Shortcuts;
@@ -50,44 +51,52 @@ public static class ShortcutIds
     public const string FileExplore = "file.explore";
 }
 
-/// <summary>Catálogo de lo configurable: ids, títulos en español y valores por defecto.</summary>
+/// <summary>Catálogo de lo configurable: ids, títulos (en el idioma actual) y valores por defecto.</summary>
 public static class ShortcutCatalog
 {
-    public static IReadOnlyList<PrefixDef> Prefixes { get; } =
+    // Los textos dependen del idioma: se construyen por idioma (LangCache), no al inicializar el tipo.
+    private static readonly LangCache<IReadOnlyList<PrefixDef>> PrefixCache = new(BuildPrefixes);
+    private static readonly LangCache<IReadOnlyList<ActionDef>> ActionCache = new(BuildActions);
+
+    public static IReadOnlyList<PrefixDef> Prefixes => PrefixCache.Value;
+
+    public static IReadOnlyList<ActionDef> Actions => ActionCache.Value;
+
+    private static IReadOnlyList<PrefixDef> BuildPrefixes() =>
     [
-        new(ShortcutIds.PrefixCommands, "Comandos", "Comandos del sistema y de ventanas", SearchPrefixes.Commands),
-        new(ShortcutIds.PrefixFiles, "Archivos", "Búsqueda de archivos", SearchPrefixes.Files),
-        new(ShortcutIds.PrefixCalculator, "Calculadora", "Calculadora y conversión de unidades", SearchPrefixes.Calculator),
-        new(ShortcutIds.PrefixClipboard, "Portapapeles", "Historial del portapapeles", SearchPrefixes.Clipboard),
-        new(ShortcutIds.PrefixWindows, "Ventanas", "Ventanas abiertas", SearchPrefixes.Windows),
-        new(ShortcutIds.PrefixSnippets, "Snippets", "Snippets guardados", SearchPrefixes.Snippets),
+        new(ShortcutIds.PrefixCommands, L.T("Comandos", "Commands"), L.T("Comandos del sistema y de ventanas", "System and window commands"), SearchPrefixes.Commands),
+        new(ShortcutIds.PrefixFiles, L.T("Archivos", "Files"), L.T("Búsqueda de archivos", "File search"), SearchPrefixes.Files),
+        new(ShortcutIds.PrefixCalculator, L.T("Calculadora", "Calculator"), L.T("Calculadora y conversión de unidades", "Calculator and unit conversion"), SearchPrefixes.Calculator),
+        new(ShortcutIds.PrefixClipboard, L.T("Portapapeles", "Clipboard"), L.T("Historial del portapapeles", "Clipboard history"), SearchPrefixes.Clipboard),
+        new(ShortcutIds.PrefixWindows, L.T("Ventanas", "Windows"), L.T("Ventanas abiertas", "Open windows"), SearchPrefixes.Windows),
+        new(ShortcutIds.PrefixSnippets, "Snippets", L.T("Snippets guardados", "Saved snippets"), SearchPrefixes.Snippets),
     ];
 
-    public static IReadOnlyList<ActionDef> Actions { get; } =
+    private static IReadOnlyList<ActionDef> BuildActions() =>
     [
-        new(ShortcutIds.LauncherActions, "Abrir el panel de acciones", "Ctrl+K"),
-        new(ShortcutIds.LauncherSecondary, "Acción secundaria", "Ctrl+Enter"),
-        new(ShortcutIds.LauncherSettings, "Abrir la configuración", "Ctrl+OemComma"),
-        new(ShortcutIds.ItemPin, "Anclar o desanclar", "Ctrl+P"),
-        new(ShortcutIds.AppRunAsAdmin, "Ejecutar como administrador", "Ctrl+Shift+Enter"),
-        new(ShortcutIds.AppOpenLocation, "Abrir ubicación (apps y archivos)", "Ctrl+O"),
-        new(ShortcutIds.AppMoveCategory, "Mover a categoría", "Ctrl+M"),
-        new(ShortcutIds.CopyExtra, "Copiar ruta, URL o expresión", "Ctrl+Shift+C"),
-        new(ShortcutIds.ClipboardPin, "Fijar en el portapapeles", "Ctrl+Shift+P"),
-        new(ShortcutIds.ClipboardDelete, "Eliminar del portapapeles", "Ctrl+Backspace"),
-        new(ShortcutIds.WindowClose, "Cerrar ventana", "Ctrl+W"),
-        new(ShortcutIds.FileOpenWith, "Abrir con…", ""),
-        new(ShortcutIds.FileEditNotepad, "Editar en el Bloc de notas", ""),
-        new(ShortcutIds.FileOpenTerminal, "Abrir en Terminal", ""),
-        new(ShortcutIds.FileCopy, "Copiar archivo o carpeta", ""),
-        new(ShortcutIds.FileCut, "Cortar archivo o carpeta", ""),
-        new(ShortcutIds.FileRename, "Cambiar nombre", "F2", AllowNoModifier: true),
-        new(ShortcutIds.FileCreateShortcut, "Crear acceso directo", ""),
-        new(ShortcutIds.FileDelete, "Eliminar (a la Papelera)", "Ctrl+Shift+Delete"),
-        new(ShortcutIds.FileProperties, "Propiedades", "Alt+Enter"),
-        new(ShortcutIds.FilePinQuickAccess, "Anclar a Acceso rápido", ""),
-        new(ShortcutIds.FileMoreOptions, "Mostrar más opciones", "Shift+F10", AllowNoModifier: true),
-        new(ShortcutIds.FileExplore, "Explorar carpeta en ZeroStart", "Tab", AllowNoModifier: true),
+        new(ShortcutIds.LauncherActions, L.T("Abrir el panel de acciones", "Open the actions panel"), "Ctrl+K"),
+        new(ShortcutIds.LauncherSecondary, L.T("Acción secundaria", "Secondary action"), "Ctrl+Enter"),
+        new(ShortcutIds.LauncherSettings, L.T("Abrir la configuración", "Open settings"), "Ctrl+OemComma"),
+        new(ShortcutIds.ItemPin, L.T("Anclar o desanclar", "Pin or unpin"), "Ctrl+P"),
+        new(ShortcutIds.AppRunAsAdmin, L.T("Ejecutar como administrador", "Run as administrator"), "Ctrl+Shift+Enter"),
+        new(ShortcutIds.AppOpenLocation, L.T("Abrir ubicación (apps y archivos)", "Open location (apps and files)"), "Ctrl+O"),
+        new(ShortcutIds.AppMoveCategory, L.T("Mover a categoría", "Move to category"), "Ctrl+M"),
+        new(ShortcutIds.CopyExtra, L.T("Copiar ruta, URL o expresión", "Copy path, URL or expression"), "Ctrl+Shift+C"),
+        new(ShortcutIds.ClipboardPin, L.T("Fijar en el portapapeles", "Pin in clipboard"), "Ctrl+Shift+P"),
+        new(ShortcutIds.ClipboardDelete, L.T("Eliminar del portapapeles", "Delete from clipboard"), "Ctrl+Backspace"),
+        new(ShortcutIds.WindowClose, L.T("Cerrar ventana", "Close window"), "Ctrl+W"),
+        new(ShortcutIds.FileOpenWith, L.T("Abrir con…", "Open with…"), ""),
+        new(ShortcutIds.FileEditNotepad, L.T("Editar en el Bloc de notas", "Edit in Notepad"), ""),
+        new(ShortcutIds.FileOpenTerminal, L.T("Abrir en Terminal", "Open in Terminal"), ""),
+        new(ShortcutIds.FileCopy, L.T("Copiar archivo o carpeta", "Copy file or folder"), ""),
+        new(ShortcutIds.FileCut, L.T("Cortar archivo o carpeta", "Cut file or folder"), ""),
+        new(ShortcutIds.FileRename, L.T("Cambiar nombre", "Rename"), "F2", AllowNoModifier: true),
+        new(ShortcutIds.FileCreateShortcut, L.T("Crear acceso directo", "Create shortcut"), ""),
+        new(ShortcutIds.FileDelete, L.T("Eliminar (a la Papelera)", "Delete (to the Recycle Bin)"), "Ctrl+Shift+Delete"),
+        new(ShortcutIds.FileProperties, L.T("Propiedades", "Properties"), "Alt+Enter"),
+        new(ShortcutIds.FilePinQuickAccess, L.T("Anclar a Acceso rápido", "Pin to Quick access"), ""),
+        new(ShortcutIds.FileMoreOptions, L.T("Mostrar más opciones", "Show more options"), "Shift+F10", AllowNoModifier: true),
+        new(ShortcutIds.FileExplore, L.T("Explorar carpeta en ZeroStart", "Explore folder in ZeroStart"), "Tab", AllowNoModifier: true),
     ];
 
     public static PrefixDef? FindPrefix(string id) => Prefixes.FirstOrDefault(p => p.Id == id);

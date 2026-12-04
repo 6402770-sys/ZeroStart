@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Search;
 
@@ -9,7 +10,7 @@ namespace ZeroStart.Core.Windows;
 /// </summary>
 public sealed class WindowsProvider : ISearchProvider
 {
-    public const string SectionName = "Ventanas";
+    public static string SectionName => L.T("Ventanas", "Windows");
     public const int GlobalResults = 3;
     public const int PrefixedResults = 30;
     public const int GlobalMinChars = 2;
@@ -102,11 +103,11 @@ public sealed class WindowsProvider : ISearchProvider
             string.IsNullOrEmpty(w.ExePath) ? IconRef.FromGlyph(FallbackGlyph) : IconRef.FromPath(w.ExePath),
             SectionName, score,
             [
-                new ResultAction("Cambiar a ventana", new Shortcut(false, false, false, "Enter"),
+                new ResultAction(L.T("Cambiar a ventana", "Switch to window"), new Shortcut(false, false, false, "Enter"),
                     _ => Task.Run(() => _windows.Activate(h))),
-                new ResultAction("Maximizar", _map.For(ShortcutIds.LauncherSecondary),
+                new ResultAction(L.T("Maximizar", "Maximize"), _map.For(ShortcutIds.LauncherSecondary),
                     _ => Task.Run(() => { _windows.Activate(h); _windows.Maximize(h); })),
-                new ResultAction("Cerrar ventana", _map.For(ShortcutIds.WindowClose),
+                new ResultAction(L.T("Cerrar ventana", "Close window"), _map.For(ShortcutIds.WindowClose),
                     _ => Task.Run(() => { _windows.Close(h); Invalidate(); })),
             ]);
     }

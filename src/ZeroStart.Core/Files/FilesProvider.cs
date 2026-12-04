@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using ZeroStart.Core.Shell;
@@ -16,7 +17,7 @@ namespace ZeroStart.Core.Files;
 /// </summary>
 public sealed class FilesProvider : ISearchProvider
 {
-    public const string SectionName = "Archivos";
+    public static string SectionName => L.T("Archivos", "Files");
     public const string IdPrefix = "file:";
 
     /// <summary>Resultados devueltos sin prefijo.</summary>

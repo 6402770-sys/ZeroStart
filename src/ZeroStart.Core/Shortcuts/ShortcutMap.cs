@@ -16,7 +16,7 @@ public sealed class ShortcutMap
         public required Dictionary<string, string> ActionTexts { get; init; }
         public required Dictionary<string, Shortcut> Actions { get; init; }
         public required Dictionary<string, IReadOnlyList<string>> PrefixLists { get; init; }
-        public required (string Prefix, string Chip)[] Chips { get; init; }
+        public required (string Prefix, string Id)[] Chips { get; init; }
         public required string Signature { get; init; }
     }
 
@@ -49,8 +49,8 @@ public sealed class ShortcutMap
     public string? ChipFor(string text)
     {
         var s = text.AsSpan().TrimStart();
-        foreach (var (prefix, chip) in _snap.Chips)
-            if (s.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return chip;
+        foreach (var (prefix, id) in _snap.Chips)
+            if (s.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return ShortcutCatalog.FindPrefix(id)?.Title; // el título sigue al idioma actual
         return null;
     }
 
@@ -98,7 +98,7 @@ public sealed class ShortcutMap
             if (ShortcutText.TryParse(text, out var sc)) parsed[id] = sc; // sin atajo: no figura
         var lists = prefixes.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)[kv.Value]);
         var chips = ShortcutCatalog.Prefixes
-            .Select(d => (Prefix: prefixes[d.Id], Chip: d.Title))
+            .Select(d => (Prefix: prefixes[d.Id], Id: d.Id))
             .OrderByDescending(c => c.Prefix.Length)
             .ToArray();
         string sig = string.Join('\u0001', prefixes.Select(kv => kv.Key + "=" + kv.Value))

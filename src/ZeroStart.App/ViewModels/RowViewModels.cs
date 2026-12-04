@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows.Input;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,7 +20,7 @@ public sealed class TileVm(AppEntry? app, bool isSuggestion = false) : Selectabl
     public AppEntry? App { get; } = app;
     public bool IsAddTile => App is null;
     public bool IsSuggestion { get; } = isSuggestion;
-    public string Name => App?.Name ?? "Anclar";
+    public string Name => App?.Name ?? L.T("Anclar", "Pin");
     public IconRef? Icon => App?.Icon;
 }
 
@@ -62,6 +63,8 @@ public sealed class CategoryVm : SelectableVm
     }
 
     public string Name { get; }
+    /// <summary>Nombre para mostrar (los por defecto se guardan en español); <see cref="Name"/> es el que se guarda y se abre.</summary>
+    public string DisplayName => Categories.DisplayName(Name);
     public int Count { get; }
     public IconRef Icon { get; }
     public Brush TintBrush { get; }
@@ -73,7 +76,7 @@ public sealed class PinHeaderRowVm : SelectableVm
 {
     public PinHeaderRowVm(string name, int count, bool dark)
     {
-        Name = name;
+        Name = Categories.DisplayName(name);
         Count = count;
         Icon = IconRef.FromGlyph(Categories.GlyphFor(name));
         ForegroundBrush = CategoryBrushes.For(name, dark).Foreground;
@@ -126,7 +129,7 @@ public sealed class ActionVm : SelectableVm
         }
     }
 
-    public const string ConfirmText = "Presioná Enter de nuevo para confirmar";
+    public static string ConfirmText => L.T("Presioná Enter de nuevo para confirmar", "Press Enter again to confirm");
 
     private bool _isConfirming;
 
@@ -199,7 +202,7 @@ public sealed class ActionVm : SelectableVm
         {
             "ENTER" => "↵",
             "BACKSPACE" or "BACK" => "⌫",
-            "DELETE" => "Supr",
+            "DELETE" => L.T("Supr", "Del"),
             "TAB" => "Tab",
             "OEMCOMMA" => ",",
             "OEMPERIOD" => ".",
@@ -272,26 +275,24 @@ public class ItemRowVm : ResultRowVm
 
     private static string TagFor(SearchResult r)
     {
-        if (r.FolderPath is not null) return "Carpeta";
+        if (r.FolderPath is not null) return L.T("Carpeta", "Folder");
         string id = r.Id;
         if (id.StartsWith("app:", StringComparison.Ordinal)) return "App";
-        if (id.StartsWith("file:", StringComparison.Ordinal)) return "Archivo";
-        if (id.StartsWith("cmd:", StringComparison.Ordinal)) return "Comando";
+        if (id.StartsWith("file:", StringComparison.Ordinal)) return L.T("Archivo", "File");
+        if (id.StartsWith("cmd:", StringComparison.Ordinal)) return L.T("Comando", "Command");
         if (id.StartsWith("web:", StringComparison.Ordinal)) return "Web";
-        if (id.StartsWith("win:", StringComparison.Ordinal)) return "Ventana";
-        if (id.StartsWith("clip:", StringComparison.Ordinal)) return "Portapapeles";
+        if (id.StartsWith("win:", StringComparison.Ordinal)) return L.T("Ventana", "Window");
+        if (id.StartsWith("clip:", StringComparison.Ordinal)) return L.T("Portapapeles", "Clipboard");
         if (id.StartsWith("snip:", StringComparison.Ordinal)) return "Snippet";
-        return r.Section switch
-        {
-            "Apps" => "App",
-            "Archivos" => "Archivo",
-            "Comandos" => "Comando",
-            "Web" => "Web",
-            "Ventanas" => "Ventana",
-            "Portapapeles" => "Portapapeles",
-            "Snippets" => "Snippet",
-            _ => r.Section,
-        };
+        string s = r.Section;
+        if (s == ZeroStart.Core.Apps.AppsProvider.SectionName) return "App";
+        if (s == ZeroStart.Core.Files.FilesProvider.SectionName) return L.T("Archivo", "File");
+        if (s == ZeroStart.Core.Commands.SystemCommandsProvider.SectionName) return L.T("Comando", "Command");
+        if (s == ZeroStart.Core.Web.WebSearchProvider.SectionName) return "Web";
+        if (s == ZeroStart.Core.Windows.WindowsProvider.SectionName) return L.T("Ventana", "Window");
+        if (s == ZeroStart.Core.Clipboard.ClipboardProvider.SectionName) return L.T("Portapapeles", "Clipboard");
+        if (s == ZeroStart.Core.Snippets.SnippetsProvider.SectionName) return "Snippet";
+        return s;
     }
 }
 
@@ -303,10 +304,10 @@ public static class RelativeTime
     public static string Format(DateTimeOffset at, DateTimeOffset now)
     {
         var d = now - at;
-        if (d < TimeSpan.FromMinutes(1)) return "ahora";
-        if (d < TimeSpan.FromHours(1)) return $"hace {(int)d.TotalMinutes} min";
-        if (d < TimeSpan.FromHours(24)) return $"hace {(int)d.TotalHours} h";
-        if (d < TimeSpan.FromHours(48)) return "ayer";
-        return $"hace {(int)d.TotalDays} d";
+        if (d < TimeSpan.FromMinutes(1)) return L.T("ahora", "just now");
+        if (d < TimeSpan.FromHours(1)) return L.T($"hace {(int)d.TotalMinutes} min", $"{(int)d.TotalMinutes} min ago");
+        if (d < TimeSpan.FromHours(24)) return L.T($"hace {(int)d.TotalHours} h", $"{(int)d.TotalHours} h ago");
+        if (d < TimeSpan.FromHours(48)) return L.T("ayer", "yesterday");
+        return L.T($"hace {(int)d.TotalDays} d", $"{(int)d.TotalDays} d ago");
     }
 }

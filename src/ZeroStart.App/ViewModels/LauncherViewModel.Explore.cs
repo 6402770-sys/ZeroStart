@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ZeroStart.Core.Files;
 using ZeroStart.Core.Search;
@@ -11,7 +12,7 @@ namespace ZeroStart.App.ViewModels;
 /// </summary>
 public sealed partial class LauncherViewModel
 {
-    private const string DefaultNoResultsText = "Sin resultados";
+    private static string DefaultNoResultsText => L.T("Sin resultados", "No results");
 
     /// <summary>La launcher está explorando una carpeta (el texto es una ruta).</summary>
     [ObservableProperty] private bool _isExploring;

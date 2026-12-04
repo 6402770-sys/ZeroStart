@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
@@ -12,7 +13,7 @@ public partial class AboutPage : Page
     {
         InitializeComponent();
         var v = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = "Versión " + (v is null ? "?" : $"{v.Major}.{v.Minor}.{v.Build}");
+        VersionText.Text = L.T("Versión ", "Version ") + (v is null ? "?" : $"{v.Major}.{v.Minor}.{v.Build}");
         DataCard.Description = AppPaths.Root;
     }
 

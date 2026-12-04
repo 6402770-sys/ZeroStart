@@ -1,10 +1,11 @@
 <ui:FluentWindow x:Class="ZeroStart.App.Onboarding.OnboardingWindow"
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="clr-namespace:ZeroStart.App"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:s="clr-namespace:ZeroStart.App.Settings"
                  xmlns:vs="clr-namespace:ZeroStart.App.Visuals"
-                 Title="Bienvenido a ZeroStart"
+                 Title="{l:T 'Bienvenido a ZeroStart', 'Welcome to ZeroStart'}"
                  Width="520" Height="480"
                  ResizeMode="NoResize"
                  WindowStartupLocation="Manual"
@@ -27,26 +28,26 @@
             <StackPanel>
                 <Image x:Name="Logo" Width="48" Height="48" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"
                        vs:Motion.Stagger="True" />
-                <TextBlock Text="Bienvenido a ZeroStart" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,0" vs:Motion.Stagger="True" />
+                <TextBlock Text="{l:T 'Bienvenido a ZeroStart', 'Welcome to ZeroStart'}" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,0" vs:Motion.Stagger="True" />
                 <TextBlock FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" vs:Motion.Stagger="True"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           Text="Un Inicio más rápido: buscá apps, archivos, comandos y más con solo empezar a escribir." />
+                           Text="{l:T 'Un Inicio más rápido: buscá apps, archivos, comandos y más con solo empezar a escribir.', 'A faster Start: find apps, files, commands and more just by typing.'}" />
             </StackPanel>
             <StackPanel Grid.Row="1" Margin="0,16,0,0">
-                <s:SettingCard Title="Usar la tecla Windows" Description="Tocá Win para abrir ZeroStart en lugar del menú Inicio."
+                <s:SettingCard Title="{l:T 'Usar la tecla Windows', 'Use the Windows key'}" Description="{l:T 'Tocá Win para abrir ZeroStart en lugar del menú Inicio.', 'Tap Win to open ZeroStart instead of the Start menu.'}"
                                Glyph="&#xE765;" Category="Internet">
                     <ui:ToggleSwitch x:Name="WinKey" IsChecked="True" />
                 </s:SettingCard>
-                <s:SettingCard Title="Iniciar con Windows" Glyph="&#xE7E8;" Category="Juegos">
+                <s:SettingCard Title="{l:T 'Iniciar con Windows', 'Start with Windows'}" Glyph="&#xE7E8;" Category="Juegos">
                     <ui:ToggleSwitch x:Name="Startup" IsChecked="True" />
                 </s:SettingCard>
-                <TextBlock FontSize="12" Margin="0,10,0,6" Text="Probá estos prefijos" vs:Motion.Stagger="True"
+                <TextBlock FontSize="12" Margin="0,10,0,6" Text="{l:T 'Probá estos prefijos', 'Try these prefixes'}" vs:Motion.Stagger="True"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <WrapPanel x:Name="Chips" />
                 <TextBlock x:Name="AltHint" FontSize="12" Margin="0,6,0,0" vs:Motion.Stagger="True"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
-            <ui:Button Grid.Row="3" Content="Empezar" Appearance="Primary" HorizontalAlignment="Right"
+            <ui:Button Grid.Row="3" Content="{l:T 'Empezar', 'Get started'}" Appearance="Primary" HorizontalAlignment="Right"
                        MinWidth="96" Click="Start_Click" />
         </Grid>
     </Grid>

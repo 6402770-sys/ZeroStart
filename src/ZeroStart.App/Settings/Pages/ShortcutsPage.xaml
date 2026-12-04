@@ -1,9 +1,10 @@
 <Page x:Class="ZeroStart.App.Settings.Pages.ShortcutsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="clr-namespace:ZeroStart.App"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:s="clr-namespace:ZeroStart.App.Settings"
-      Title="Atajos" Background="Transparent">
+      Title="{l:T 'Atajos', 'Shortcuts'}" Background="Transparent">
     <Page.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -39,19 +40,19 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <s:PageHeader Title="Atajos" Subtitle="Prefijos de búsqueda y atajos de teclado." Glyph="&#xE765;" Category="Sistema" />
-                <ui:Button Grid.Column="1" x:Name="ResetAll" Content="Restablecer todo" VerticalAlignment="Center" Margin="0,0,0,16" Click="ResetAll_Click" />
+                <s:PageHeader Title="{l:T 'Atajos', 'Shortcuts'}" Subtitle="{l:T 'Prefijos de búsqueda y atajos de teclado.', 'Search prefixes and keyboard shortcuts.'}" Glyph="&#xE765;" Category="Sistema" />
+                <ui:Button Grid.Column="1" x:Name="ResetAll" Content="{l:T 'Restablecer todo', 'Reset all'}" VerticalAlignment="Center" Margin="0,0,0,16" Click="ResetAll_Click" />
             </Grid>
 
-            <TextBlock Text="Prefijos de búsqueda" Style="{StaticResource GroupHeader}" />
-            <TextBlock Text="Lo que escribís al inicio para buscar solo en una fuente. Los espacios al final se muestran como ␣."
+            <TextBlock Text="{l:T 'Prefijos de búsqueda', 'Search prefixes'}" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="{l:T 'Lo que escribís al inicio para buscar solo en una fuente. Los espacios al final se muestran como ␣.', 'What you type first to search only one source. Trailing spaces are shown as ␣.'}"
                        Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,0,0,8" />
             <StackPanel x:Name="PrefixPanel" />
 
-            <TextBlock Text="Atajos del launcher" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="{l:T 'Atajos del launcher', 'Launcher shortcuts'}" Style="{StaticResource GroupHeader}" />
             <StackPanel x:Name="ActionPanel" />
 
-            <TextBlock Text="Navegación (fija)" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="{l:T 'Navegación (fija)', 'Navigation (fixed)'}" Style="{StaticResource GroupHeader}" />
             <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8,4">
                 <ItemsControl x:Name="Keys" ItemTemplate="{StaticResource ShortcutRow}" />

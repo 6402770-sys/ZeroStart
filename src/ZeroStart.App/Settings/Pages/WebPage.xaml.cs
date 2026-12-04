@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using Wpf.Ui.Controls;
@@ -59,7 +60,7 @@ public partial class WebPage : Page
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not Quicklink link) return;
-        if (!await EntryDialogs.ConfirmAsync(_host, "¿Eliminar el quicklink?", $"Se va a eliminar «{link.Name}».", "Eliminar")) return;
+        if (!await EntryDialogs.ConfirmAsync(_host, L.T("¿Eliminar el quicklink?", "Delete the quicklink?"), L.T($"Se va a eliminar «{link.Name}».", $"«{link.Name}» will be deleted."), L.T("Eliminar", "Delete"))) return;
         _ctx.Update(s => QuicklinkCrud.Remove(s, link.Keyword).Settings ?? s);
         Reload();
     }

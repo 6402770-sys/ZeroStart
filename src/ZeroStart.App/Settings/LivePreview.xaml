@@ -1,6 +1,7 @@
 <UserControl x:Class="ZeroStart.App.Settings.LivePreview"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="clr-namespace:ZeroStart.App">
     <UserControl.Resources>
         <Style x:Key="Glyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
@@ -23,7 +24,7 @@
                     <Border Height="22" CornerRadius="6" Background="{DynamicResource ControlFillColorDefaultBrush}">
                         <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
                             <TextBlock Text="&#xE721;" FontSize="10" Style="{StaticResource Glyph}" />
-                            <TextBlock Text="Buscar…" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
+                            <TextBlock Text="{l:T 'Buscar…', 'Search…'}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                     </Border>
@@ -43,7 +44,7 @@
                         </Border>
                     </StackPanel>
                     <!-- Saludo -->
-                    <TextBlock Text="Buenas tardes" FontSize="11" FontWeight="SemiBold" Margin="2,6,0,0"
+                    <TextBlock Text="{l:T 'Buenas tardes', 'Good afternoon'}" FontSize="11" FontWeight="SemiBold" Margin="2,6,0,0"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <!-- Tiles -->
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
@@ -70,13 +71,13 @@
                         <Border x:Name="Card1" Height="34" CornerRadius="6">
                             <StackPanel Orientation="Horizontal" Margin="9,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="Card1Glyph" Text="&#xE943;" FontSize="12" Style="{StaticResource Glyph}" />
-                                <TextBlock x:Name="Card1Name" Text="Desarrollo" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="Card1Name" Text="{l:T 'Desarrollo', 'Development'}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
                         <Border x:Name="Card2" Grid.Column="2" Height="34" CornerRadius="6">
                             <StackPanel Orientation="Horizontal" Margin="9,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="Card2Glyph" Text="&#xE7FC;" FontSize="12" Style="{StaticResource Glyph}" />
-                                <TextBlock x:Name="Card2Name" Text="Juegos" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="Card2Name" Text="{l:T 'Juegos', 'Games'}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
                     </Grid>

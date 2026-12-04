@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -89,12 +90,12 @@ public partial class FilesPage : Page
 
     private void ShowStatus(IndexStatus st)
     {
-        string n = st.IndexedCount.ToString("N0", CultureInfo.CurrentCulture);
+        string n = st.IndexedCount.ToString("N0", L.Culture);
         StatusText.Text = st.State switch
         {
-            IndexerState.Scanning => $"Indexando… {n} archivos",
-            IndexerState.Paused => $"En pausa · {n} archivos",
-            _ => $"Listo · {n} archivos",
+            IndexerState.Scanning => L.T($"Indexando… {n} archivos", $"Indexing… {n} files"),
+            IndexerState.Paused => L.T($"En pausa · {n} archivos", $"Paused · {n} files"),
+            _ => L.T($"Listo · {n} archivos", $"Ready · {n} files"),
         };
     }
 }

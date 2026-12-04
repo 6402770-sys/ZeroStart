@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Search;
 
@@ -9,7 +10,7 @@ namespace ZeroStart.Core.Clipboard;
 /// </summary>
 public sealed class ClipboardProvider : ISearchProvider
 {
-    public const string SectionName = "Portapapeles";
+    public static string SectionName => L.T("Portapapeles", "Clipboard");
     public const string IdPrefix = "clip:";
     public const int PrefixedResults = 50;
     public const int GlobalResults = 3;
@@ -72,11 +73,11 @@ public sealed class ClipboardProvider : ISearchProvider
             SectionName,
             score,
             [
-                new ResultAction("Pegar", new Shortcut(false, false, false, "Enter"), _ => PasteAsync(e)),
-                new ResultAction("Copiar", _map.For(ShortcutIds.LauncherSecondary), _ => CopyAsync(e)),
-                new ResultAction(e.Pinned ? "Desfijar" : "Fijar", _map.For(ShortcutIds.ClipboardPin),
+                new ResultAction(L.T("Pegar", "Paste"), new Shortcut(false, false, false, "Enter"), _ => PasteAsync(e)),
+                new ResultAction(L.T("Copiar", "Copy"), _map.For(ShortcutIds.LauncherSecondary), _ => CopyAsync(e)),
+                new ResultAction(e.Pinned ? L.T("Desfijar", "Unpin") : L.T("Fijar", "Pin"), _map.For(ShortcutIds.ClipboardPin),
                     _ => { _store.SetPinned(e.Id, !e.Pinned); return Task.CompletedTask; }),
-                new ResultAction("Eliminar", _map.For(ShortcutIds.ClipboardDelete),
+                new ResultAction(L.T("Eliminar", "Delete"), _map.For(ShortcutIds.ClipboardDelete),
                     _ => { _store.Delete(e.Id); return Task.CompletedTask; }, Destructive: true),
             ])
         {
@@ -114,9 +115,9 @@ public sealed class ClipboardProvider : ISearchProvider
         switch (e.Kind)
         {
             case ClipboardKind.Image:
-                return $"Imagen {e.Width}×{e.Height}";
+                return L.T($"Imagen {e.Width}×{e.Height}", $"Image {e.Width}×{e.Height}");
             case ClipboardKind.Files:
-                return e.Files.Count == 1 ? FileName(e.Files[0]) : $"{e.Files.Count} archivos";
+                return e.Files.Count == 1 ? FileName(e.Files[0]) : L.T($"{e.Files.Count} archivos", $"{e.Files.Count} files");
             default:
                 foreach (var raw in (e.Text ?? "").Split('\n'))
                 {
@@ -145,7 +146,7 @@ public sealed class ClipboardProvider : ISearchProvider
     private static ResultPreview PreviewFor(ClipboardEntry e, string? app, string when)
     {
         var meta = new List<string>(3);
-        if (app is not null) meta.Add("Copiado de " + app);
+        if (app is not null) meta.Add(L.T("Copiado de ", "Copied from ") + app);
         meta.Add(when);
         switch (e.Kind)
         {
@@ -153,11 +154,11 @@ public sealed class ClipboardProvider : ISearchProvider
                 meta.Add($"{e.Width}×{e.Height} px");
                 return new ResultPreview(null, e.ImagePath, null, meta);
             case ClipboardKind.Files:
-                meta.Add(e.Files.Count == 1 ? "1 archivo" : $"{e.Files.Count} archivos");
+                meta.Add(e.Files.Count == 1 ? L.T("1 archivo", "1 file") : L.T($"{e.Files.Count} archivos", $"{e.Files.Count} files"));
                 return new ResultPreview(null, null, e.Files, meta);
             default:
                 int n = e.Text?.Length ?? 0;
-                meta.Add(n == 1 ? "1 carácter" : $"{n} caracteres");
+                meta.Add(n == 1 ? L.T("1 carácter", "1 character") : L.T($"{n} caracteres", $"{n} characters"));
                 return new ResultPreview(e.Text, null, null, meta);
         }
     }

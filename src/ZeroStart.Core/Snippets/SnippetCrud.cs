@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Settings;
 
 namespace ZeroStart.Core.Snippets;
@@ -22,18 +23,18 @@ public static class SnippetCrud
     /// </summary>
     public static string? Validate(IReadOnlyList<Snippet> existing, Snippet candidate, string? originalKeyword = null)
     {
-        if (string.IsNullOrWhiteSpace(candidate.Name)) return "El nombre no puede estar vacío.";
+        if (string.IsNullOrWhiteSpace(candidate.Name)) return L.T("El nombre no puede estar vacío.", "The name cannot be empty.");
         string kw = candidate.Keyword ?? "";
-        if (kw.Length == 0) return "La palabra clave no puede estar vacía.";
+        if (kw.Length == 0) return L.T("La palabra clave no puede estar vacía.", "The keyword cannot be empty.");
         foreach (char c in kw)
-            if (char.IsWhiteSpace(c) || char.IsControl(c)) return "La palabra clave no puede tener espacios.";
-        if (kw.Length < MinKeywordLength) return $"La palabra clave debe tener al menos {MinKeywordLength} caracteres.";
-        if (kw.Length > MaxKeywordLength) return $"La palabra clave no puede superar los {MaxKeywordLength} caracteres.";
-        if (string.IsNullOrEmpty(candidate.Text)) return "El texto no puede estar vacío.";
+            if (char.IsWhiteSpace(c) || char.IsControl(c)) return L.T("La palabra clave no puede tener espacios.", "The keyword cannot contain spaces.");
+        if (kw.Length < MinKeywordLength) return L.T($"La palabra clave debe tener al menos {MinKeywordLength} caracteres.", $"The keyword must be at least {MinKeywordLength} characters long.");
+        if (kw.Length > MaxKeywordLength) return L.T($"La palabra clave no puede superar los {MaxKeywordLength} caracteres.", $"The keyword cannot be longer than {MaxKeywordLength} characters.");
+        if (string.IsNullOrEmpty(candidate.Text)) return L.T("El texto no puede estar vacío.", "The text cannot be empty.");
         foreach (var s in existing)
         {
             if (originalKeyword is not null && string.Equals(s.Keyword, originalKeyword, StringComparison.Ordinal)) continue;
-            if (string.Equals(s.Keyword, kw, StringComparison.Ordinal)) return "Ya existe un snippet con esa palabra clave.";
+            if (string.Equals(s.Keyword, kw, StringComparison.Ordinal)) return L.T("Ya existe un snippet con esa palabra clave.", "A snippet with that keyword already exists.");
         }
         return null;
     }
@@ -48,7 +49,7 @@ public static class SnippetCrud
     public static SnippetEditResult Update(AppSettings settings, string originalKeyword, Snippet updated)
     {
         int index = IndexOf(settings.Snippets, originalKeyword);
-        if (index < 0) return SnippetEditResult.Fail("No se encontró el snippet.");
+        if (index < 0) return SnippetEditResult.Fail(L.T("No se encontró el snippet.", "Snippet not found."));
         if (Validate(settings.Snippets, updated, originalKeyword) is { } error) return SnippetEditResult.Fail(error);
         var list = settings.Snippets.ToList();
         list[index] = updated;
@@ -58,7 +59,7 @@ public static class SnippetCrud
     public static SnippetEditResult Remove(AppSettings settings, string keyword)
     {
         int index = IndexOf(settings.Snippets, keyword);
-        if (index < 0) return SnippetEditResult.Fail("No se encontró el snippet.");
+        if (index < 0) return SnippetEditResult.Fail(L.T("No se encontró el snippet.", "Snippet not found."));
         var list = settings.Snippets.ToList();
         list.RemoveAt(index);
         return SnippetEditResult.Success(settings with { Snippets = list });

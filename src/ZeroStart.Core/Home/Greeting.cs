@@ -1,18 +1,19 @@
+using ZeroStart.Core.Localization;
 using System.Globalization;
 
 namespace ZeroStart.Core.Home;
 
-/// <summary>Saludo y fecha del Inicio (es-AR). Todo puro: recibe la hora.</summary>
+/// <summary>Saludo y fecha del Inicio (es-AR / en-US según el idioma). Todo puro: recibe la hora.</summary>
 public static class Greeting
 {
-    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("es-AR");
+    private static CultureInfo Culture => L.Culture;
 
     /// <summary>5–12 h "Buenos días", 12–20 h "Buenas tardes", el resto "Buenas noches".</summary>
     public static string ForHour(int hour) => hour switch
     {
-        >= 5 and < 12 => "Buenos días",
-        >= 12 and < 20 => "Buenas tardes",
-        _ => "Buenas noches",
+        >= 5 and < 12 => L.T("Buenos días", "Good morning"),
+        >= 12 and < 20 => L.T("Buenas tardes", "Good afternoon"),
+        _ => L.T("Buenas noches", "Good evening"),
     };
 
     /// <summary>Primer nombre del nombre para mostrar. Vacío si no hay uno usable (vacío o solo dígitos, como un usuario "64027").</summary>
@@ -31,9 +32,11 @@ public static class Greeting
         return name.Length == 0 ? ForHour(now.Hour) : $"{ForHour(now.Hour)}, {name}";
     }
 
-    /// <summary>"miércoles 3 de diciembre · 15:42".</summary>
+    /// <summary>"miércoles 3 de diciembre · 15:42" / "Wednesday, December 3 · 3:42 PM".</summary>
     public static string DateText(DateTime now) =>
-        now.ToString("dddd d 'de' MMMM", Culture) + " · " + now.ToString("HH:mm", Culture);
+        L.IsEnglish
+            ? now.ToString("dddd, MMMM d", Culture) + " · " + now.ToString("h:mm tt", Culture)
+            : now.ToString("dddd d 'de' MMMM", Culture) + " · " + now.ToString("HH:mm", Culture);
 
     /// <summary>Milisegundos hasta el próximo cambio de minuto (mínimo 1), para el timer de un solo disparo del reloj.</summary>
     public static int MillisecondsToNextMinute(DateTime now)

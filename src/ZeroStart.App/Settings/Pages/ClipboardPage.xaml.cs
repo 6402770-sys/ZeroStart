@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using Wpf.Ui.Controls;
@@ -62,10 +63,10 @@ public partial class ClipboardPage : Page
     {
         var dlg = new ContentDialog(_host)
         {
-            Title = "¿Borrar el historial?",
-            Content = "Las entradas fijadas se conservan.",
-            PrimaryButtonText = "Borrar",
-            CloseButtonText = "Cancelar",
+            Title = L.T("¿Borrar el historial?", "Clear the history?"),
+            Content = L.T("Las entradas fijadas se conservan.", "Pinned entries are kept."),
+            PrimaryButtonText = L.T("Borrar", "Clear"),
+            CloseButtonText = L.T("Cancelar", "Cancel"),
             DefaultButton = ContentDialogButton.Close,
             PrimaryButtonAppearance = ControlAppearance.Danger,
         };

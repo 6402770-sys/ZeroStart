@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -57,7 +58,7 @@ public sealed class HotkeyBox : UserControl
         _clear = new Button
         {
             Appearance = ControlAppearance.Transparent, Width = 32, Height = 32, Padding = new Thickness(0),
-            Margin = new Thickness(4, 0, 0, 0), ToolTip = "Quitar atajo",
+            Margin = new Thickness(4, 0, 0, 0), ToolTip = L.T("Quitar atajo", "Remove shortcut"),
             FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Content = "",
         };
         _clear.Click += (_, _) => Commit(null);
@@ -114,9 +115,9 @@ public sealed class HotkeyBox : UserControl
 
         if (ActionMode)
         {
-            if ((mods & ModifierKeys.Windows) != 0) { Show("Win no se admite en los atajos del launcher"); return; }
+            if ((mods & ModifierKeys.Windows) != 0) { Show(L.T("Win no se admite en los atajos del launcher", "Win is not allowed in launcher shortcuts")); return; }
             // Sin modificador: lo decide el validador de la fila (solo F2, Shift+F10, Tab… lo admiten).
-            if (ActionKeyName(key) is not { } name) { Show("Esa tecla no se admite en un atajo"); return; }
+            if (ActionKeyName(key) is not { } name) { Show(L.T("Esa tecla no se admite en un atajo", "That key is not allowed in a shortcut")); return; }
             string atext = ShortcutText.Format(new Shortcut((mods & ModifierKeys.Control) != 0, (mods & ModifierKeys.Shift) != 0,
                 (mods & ModifierKeys.Alt) != 0, name));
             var aargs = new HotkeyValidatingEventArgs(atext);
@@ -131,11 +132,11 @@ public sealed class HotkeyBox : UserControl
         if ((mods & ModifierKeys.Alt) != 0) m |= HotkeyModifiers.Alt;
         if ((mods & ModifierKeys.Shift) != 0) m |= HotkeyModifiers.Shift;
         if ((mods & ModifierKeys.Windows) != 0) m |= HotkeyModifiers.Win;
-        if (m == HotkeyModifiers.None) { Show("Usá al menos Ctrl, Alt, Shift o Win"); return; }
+        if (m == HotkeyModifiers.None) { Show(L.T("Usá al menos Ctrl, Alt, Shift o Win", "Use at least Ctrl, Alt, Shift or Win")); return; }
 
         var hk = new Hotkey(m, (ushort)KeyInterop.VirtualKeyFromKey(key));
         string text = hk.ToString();
-        if (!ZeroStart.Core.Input.Hotkey.TryParse(text, out _)) { Show("Esa tecla no se admite en un atajo"); return; }
+        if (!ZeroStart.Core.Input.Hotkey.TryParse(text, out _)) { Show(L.T("Esa tecla no se admite en un atajo", "That key is not allowed in a shortcut")); return; }
 
         var args = new HotkeyValidatingEventArgs(text);
         Validating?.Invoke(this, args);
@@ -181,12 +182,12 @@ public sealed class HotkeyBox : UserControl
 
         if (_recording)
         {
-            _box.Child = Label(_message ?? "Presioná la combinación…", _message is null ? "TextFillColorPrimaryBrush" : "SystemFillColorCriticalBrush");
+            _box.Child = Label(_message ?? L.T("Presioná la combinación…", "Press the combination…"), _message is null ? "TextFillColorPrimaryBrush" : "SystemFillColorCriticalBrush");
             return;
         }
         if (string.IsNullOrEmpty(Hotkey))
         {
-            _box.Child = Label("Sin atajo", "TextFillColorTertiaryBrush");
+            _box.Child = Label(L.T("Sin atajo", "No shortcut"), "TextFillColorTertiaryBrush");
             return;
         }
         var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

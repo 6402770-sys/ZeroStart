@@ -1,9 +1,10 @@
 <Page x:Class="ZeroStart.App.Settings.Pages.FilesPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="clr-namespace:ZeroStart.App"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:s="clr-namespace:ZeroStart.App.Settings"
-      Title="Archivos" Background="Transparent">
+      Title="{l:T 'Archivos', 'Files'}" Background="Transparent">
     <Page.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -23,47 +24,47 @@
         </ResourceDictionary>
     </Page.Resources>
         <StackPanel MaxWidth="900" Margin="24,20,24,24">
-            <s:PageHeader Title="Archivos" Subtitle="Carpetas indexadas y exclusiones." Glyph="&#xE8B7;" Category="Productividad" />
+            <s:PageHeader Title="{l:T 'Archivos', 'Files'}" Subtitle="{l:T 'Carpetas indexadas y exclusiones.', 'Indexed folders and exclusions.'}" Glyph="&#xE8B7;" Category="Productividad" />
 
-            <TextBlock Text="Tipo de indexación" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="{l:T 'Tipo de indexación', 'Indexing type'}" Style="{StaticResource GroupHeader}" />
             <StackPanel Orientation="Horizontal" PreviewKeyDown="Tiles_PreviewKeyDown">
                 <RadioButton x:Name="ModeLight" GroupName="indexMode" Style="{StaticResource ChoiceTile}" Width="300" Padding="12"
-                             AutomationProperties.Name="Liviano" Checked="Mode_Checked">
+                             AutomationProperties.Name="{l:T 'Liviano', 'Light'}" Checked="Mode_Checked">
                     <StackPanel>
-                        <TextBlock Text="Liviano" Style="{StaticResource TileName}" />
-                        <TextBlock Text="Tu carpeta de usuario completa, y carpetas de programas y otras unidades (hasta 4 niveles)." Style="{StaticResource TileDesc}" />
+                        <TextBlock Text="{l:T 'Liviano', 'Light'}" Style="{StaticResource TileName}" />
+                        <TextBlock Text="{l:T 'Tu carpeta de usuario completa, y carpetas de programas y otras unidades (hasta 4 niveles).', 'Your full user folder, plus program folders and other drives (up to 4 levels).'}" Style="{StaticResource TileDesc}" />
                     </StackPanel>
                 </RadioButton>
                 <RadioButton x:Name="ModeFull" GroupName="indexMode" Style="{StaticResource ChoiceTile}" Width="300" Padding="12"
-                             AutomationProperties.Name="Completo" Checked="Mode_Checked">
+                             AutomationProperties.Name="{l:T 'Completo', 'Full'}" Checked="Mode_Checked">
                     <StackPanel>
-                        <TextBlock Text="Completo" Style="{StaticResource TileName}" />
-                        <TextBlock Text="Todos los archivos de todas las unidades." Style="{StaticResource TileDesc}" />
+                        <TextBlock Text="{l:T 'Completo', 'Full'}" Style="{StaticResource TileName}" />
+                        <TextBlock Text="{l:T 'Todos los archivos de todas las unidades.', 'All files on all drives.'}" Style="{StaticResource TileDesc}" />
                     </StackPanel>
                 </RadioButton>
             </StackPanel>
             <ui:InfoBar x:Name="FullInfo" Severity="Informational" IsClosable="False" IsOpen="False" Margin="0,12,0,0" Title=""
-                        Message="La primera indexación puede tardar varios minutos y la base ocupa más espacio. Los cambios fuera de tus carpetas indexadas se detectan una vez por día o con Reindexar." />
-            <s:SettingCard x:Name="SystemCard" Margin="0,12,0,4" Title="Incluir carpetas del sistema" Visibility="Collapsed"
-                           Description="Busca también en Windows, ProgramData y otras carpetas internas. Agrega cientos de miles de archivos.">
-                <ui:ToggleSwitch x:Name="SystemToggle" AutomationProperties.Name="Incluir carpetas del sistema"
+                        Message="{l:T 'La primera indexación puede tardar varios minutos y la base ocupa más espacio. Los cambios fuera de tus carpetas indexadas se detectan una vez por día o con Reindexar.', 'The first indexing can take several minutes and the database takes more space. Changes outside your indexed folders are detected once a day or with Reindex.'}" />
+            <s:SettingCard x:Name="SystemCard" Margin="0,12,0,4" Title="{l:T 'Incluir carpetas del sistema', 'Include system folders'}" Visibility="Collapsed"
+                           Description="{l:T 'Busca también en Windows, ProgramData y otras carpetas internas. Agrega cientos de miles de archivos.', 'Also searches Windows, ProgramData and other internal folders. Adds hundreds of thousands of files.'}">
+                <ui:ToggleSwitch x:Name="SystemToggle" AutomationProperties.Name="{l:T 'Incluir carpetas del sistema', 'Include system folders'}"
                                  Checked="System_Changed" Unchecked="System_Changed" />
             </s:SettingCard>
 
-            <TextBlock Text="Carpetas indexadas" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="{l:T 'Carpetas indexadas', 'Indexed folders'}" Style="{StaticResource GroupHeader}" />
             <TextBlock x:Name="FoldersNote" Style="{StaticResource Secondary}" Margin="0,-4,0,8" Visibility="Collapsed"
-                       Text="Se vigilan en vivo; el resto del disco se actualiza una vez por día." />
+                       Text="{l:T 'Se vigilan en vivo; el resto del disco se actualiza una vez por día.', 'They are watched live; the rest of the disk is updated once a day.'}" />
             <s:StringListEditor x:Name="Folders" PickFolder="True" />
 
-            <TextBlock Text="Exclusiones" Style="{StaticResource GroupHeader}" />
-            <TextBlock Text="Nombres de carpeta o archivo que el indexador omite." Style="{StaticResource Secondary}" Margin="0,-4,0,8" />
-            <s:StringListEditor x:Name="Exclusions" Placeholder="Nombre a excluir (ej. node_modules)" />
+            <TextBlock Text="{l:T 'Exclusiones', 'Exclusions'}" Style="{StaticResource GroupHeader}" />
+            <TextBlock Text="{l:T 'Nombres de carpeta o archivo que el indexador omite.', 'Folder or file names the indexer skips.'}" Style="{StaticResource Secondary}" Margin="0,-4,0,8" />
+            <s:StringListEditor x:Name="Exclusions" Placeholder="{l:T 'Nombre a excluir (ej. node_modules)', 'Name to exclude (e.g. node_modules)'}" />
 
-            <TextBlock Text="Índice" Style="{StaticResource GroupHeader}" />
-            <s:SettingCard Title="Reindexar ahora" Description="Vuelve a recorrer todas las carpetas indexadas.">
+            <TextBlock Text="{l:T 'Índice', 'Index'}" Style="{StaticResource GroupHeader}" />
+            <s:SettingCard Title="{l:T 'Reindexar ahora', 'Reindex now'}" Description="{l:T 'Vuelve a recorrer todas las carpetas indexadas.', 'Scans all indexed folders again.'}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock x:Name="StatusText" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <ui:Button Content="Reindexar ahora" Click="Rescan_Click" />
+                    <ui:Button Content="{l:T 'Reindexar ahora', 'Reindex now'}" Click="Rescan_Click" />
                 </StackPanel>
             </s:SettingCard>
         </StackPanel>

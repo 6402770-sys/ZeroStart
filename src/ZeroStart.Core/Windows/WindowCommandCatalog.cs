@@ -1,3 +1,5 @@
+using ZeroStart.Core.Localization;
+
 namespace ZeroStart.Core.Windows;
 
 /// <summary>Comando de gestión de ventanas: id estable (clave de los atajos en settings), textos y acción.</summary>
@@ -6,26 +8,38 @@ public sealed record WindowCommand(string Id, string Title, string Glyph, string
 /// <summary>Catálogo único de comandos de ventana, compartido por el provider y por los atajos globales.</summary>
 public static class WindowCommandCatalog
 {
-    private static WindowCommand L(string id, string title, string glyph, WindowLayout layout, params string[] aliases) =>
-        new(id, title, glyph, aliases, (s, h) => s.Apply(h, layout));
+    /// <summary>
+    /// El título sigue al idioma; el título del otro idioma se suma a las palabras clave, así cada comando se encuentra por su
+    /// nombre en español y en inglés sea cual sea el idioma de la interfaz.
+    /// </summary>
+    private static WindowCommand Cmd(string id, string titleEs, string titleEn, string glyph, string[] aliases, Action<IWindowService, nint> run) =>
+        new(id, L.T(titleEs, titleEn), glyph, [.. aliases, L.T(titleEn, titleEs)], run);
 
-    public static IReadOnlyList<WindowCommand> All { get; } =
+    private static WindowCommand Lay(string id, string titleEs, string titleEn, string glyph, WindowLayout layout, params string[] aliases) =>
+        Cmd(id, titleEs, titleEn, glyph, aliases, (s, h) => s.Apply(h, layout));
+
+    // Los textos dependen del idioma: se construyen por idioma (LangCache), no al inicializar el tipo.
+    private static readonly LangCache<IReadOnlyList<WindowCommand>> Cache = new(Build);
+
+    public static IReadOnlyList<WindowCommand> All => Cache.Value;
+
+    private static IReadOnlyList<WindowCommand> Build() =>
     [
-        L("window.left-half", "Mitad izquierda", "", WindowLayout.LeftHalf, "left half", "snap left", "izquierda"),
-        L("window.right-half", "Mitad derecha", "", WindowLayout.RightHalf, "right half", "snap right", "derecha"),
-        L("window.top-half", "Mitad superior", "", WindowLayout.TopHalf, "top half", "arriba"),
-        L("window.bottom-half", "Mitad inferior", "", WindowLayout.BottomHalf, "bottom half", "abajo"),
-        L("window.left-third", "Tercio izquierdo", "", WindowLayout.LeftThird, "left third", "first third"),
-        L("window.center-third", "Tercio central", "", WindowLayout.CenterThird, "center third", "middle third", "tercio del medio"),
-        L("window.right-third", "Tercio derecho", "", WindowLayout.RightThird, "right third", "last third"),
-        L("window.left-two-thirds", "Dos tercios a la izquierda", "", WindowLayout.LeftTwoThirds, "left two thirds", "two thirds left"),
-        L("window.right-two-thirds", "Dos tercios a la derecha", "", WindowLayout.RightTwoThirds, "right two thirds", "two thirds right"),
-        new("window.maximize", "Maximizar ventana", "", ["maximize", "maximize window", "fullscreen", "pantalla completa", "maximizar"], (s, h) => s.Maximize(h)),
-        L("window.center", "Centrar ventana", "", WindowLayout.Center, "center", "center window", "centrar"),
-        new("window.restore", "Restaurar ventana", "", ["restore", "restore window", "restaurar", "unsnap"], (s, h) => s.Restore(h)),
-        new("window.minimize", "Minimizar ventana", "", ["minimize", "minimize window", "minimizar"], (s, h) => s.Minimize(h)),
-        new("window.next-monitor", "Mover al siguiente monitor", "", ["next display", "next monitor", "move to next display", "otra pantalla", "siguiente pantalla"], (s, h) => s.MoveToNextMonitor(h)),
-        new("window.topmost", "Siempre encima (activar/desactivar)", "", ["always on top", "pin window", "topmost", "siempre visible", "fijar ventana"], (s, h) => s.ToggleTopmost(h)),
+        Lay("window.left-half", "Mitad izquierda", "Left half", "", WindowLayout.LeftHalf, "left half", "snap left", "izquierda"),
+        Lay("window.right-half", "Mitad derecha", "Right half", "", WindowLayout.RightHalf, "right half", "snap right", "derecha"),
+        Lay("window.top-half", "Mitad superior", "Top half", "", WindowLayout.TopHalf, "top half", "arriba"),
+        Lay("window.bottom-half", "Mitad inferior", "Bottom half", "", WindowLayout.BottomHalf, "bottom half", "abajo"),
+        Lay("window.left-third", "Tercio izquierdo", "Left third", "", WindowLayout.LeftThird, "left third", "first third"),
+        Lay("window.center-third", "Tercio central", "Center third", "", WindowLayout.CenterThird, "center third", "middle third", "tercio del medio"),
+        Lay("window.right-third", "Tercio derecho", "Right third", "", WindowLayout.RightThird, "right third", "last third"),
+        Lay("window.left-two-thirds", "Dos tercios a la izquierda", "Left two thirds", "", WindowLayout.LeftTwoThirds, "left two thirds", "two thirds left"),
+        Lay("window.right-two-thirds", "Dos tercios a la derecha", "Right two thirds", "", WindowLayout.RightTwoThirds, "right two thirds", "two thirds right"),
+        Cmd("window.maximize", "Maximizar ventana", "Maximize window", "", ["maximize", "maximize window", "fullscreen", "pantalla completa", "maximizar"], (s, h) => s.Maximize(h)),
+        Lay("window.center", "Centrar ventana", "Center window", "", WindowLayout.Center, "center", "center window", "centrar"),
+        Cmd("window.restore", "Restaurar ventana", "Restore window", "", ["restore", "restore window", "restaurar", "unsnap"], (s, h) => s.Restore(h)),
+        Cmd("window.minimize", "Minimizar ventana", "Minimize window", "", ["minimize", "minimize window", "minimizar"], (s, h) => s.Minimize(h)),
+        Cmd("window.next-monitor", "Mover al siguiente monitor", "Move to next monitor", "", ["next display", "next monitor", "move to next display", "otra pantalla", "siguiente pantalla"], (s, h) => s.MoveToNextMonitor(h)),
+        Cmd("window.topmost", "Siempre encima (activar/desactivar)", "Always on top (toggle)", "", ["always on top", "pin window", "topmost", "siempre visible", "fijar ventana"], (s, h) => s.ToggleTopmost(h)),
     ];
 
     public static WindowCommand? Find(string id)

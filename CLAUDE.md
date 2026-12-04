@@ -14,7 +14,7 @@ Reemplazo del menú Inicio de Windows 11 tipo Raycast. C# / .NET 10 / WPF + WPF-
 - El callback del hook de teclado (`WH_KEYBOARD_LL`) nunca bloquea: nada de I/O, locks ni UI ahí. Encolar y salir.
 - La ventana launcher se crea una vez y se muestra/oculta, nunca se recrea.
 - Todo dato del usuario va en `%LOCALAPPDATA%\ZeroStart` (ver `AppPaths`). Los settings se escriben de forma atómica.
-- Los textos de UI están en español (rioplatense neutro: "Abrir", "Buscar…").
+- Todo texto visible va bilingüe: `L.T("Abrir", "Open")` en C# (`Core/Localization/L.cs`) y `{l:T 'Abrir', 'Open'}` en XAML (`App/Loc.cs`). Español rioplatense neutro; inglés con la terminología de Windows 11.
 - Prioridad: mínimo CPU/RAM sin perder velocidad. Cumplir SPEC §Presupuesto de recursos: nada de polling ni timers en reposo, listas virtualizadas, sin Generic Host.
 - Nunca usar Everything ni otro indexador externo para archivos.
 

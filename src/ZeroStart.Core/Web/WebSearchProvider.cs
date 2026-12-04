@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
 using ZeroStart.Core.Clipboard;
@@ -42,7 +43,7 @@ public sealed class WebSearchProvider : ISearchProvider
         string? url = engine is null ? null : WebUrl.Build(engine.UrlTemplate, text);
         if (engine is null || url is null) return ValueTask.FromResult<IReadOnlyList<SearchResult>>([]);
 
-        var result = WebResults.Create("web:" + engine.Name + ":" + text, $"Buscar «{text}» en {engine.Name}",
+        var result = WebResults.Create("web:" + engine.Name + ":" + text, L.T($"Buscar «{text}» en {engine.Name}", $"Search “{text}” on {engine.Name}"),
             WebUrl.Host(url), SectionName, 0.3, url, _clipboard, _start, _map);
         return ValueTask.FromResult<IReadOnlyList<SearchResult>>([result]);
     }
@@ -56,8 +57,8 @@ internal static class WebResults
         IClipboardWriter clipboard, Action<ProcessStartInfo> start, ShortcutMap map) =>
         new(id, title, subtitle, IconRef.FromGlyph(Glyph), section, score,
         [
-            new ResultAction("Abrir en el navegador", new Shortcut(false, false, false, "Enter"),
+            new ResultAction(L.T("Abrir en el navegador", "Open in browser"), new Shortcut(false, false, false, "Enter"),
                 _ => { start(new ProcessStartInfo(url) { UseShellExecute = true }); return Task.CompletedTask; }),
-            new ResultAction("Copiar URL", map.For(ShortcutIds.CopyExtra), _ => clipboard.SetTextAsync(url)),
+            new ResultAction(L.T("Copiar URL", "Copy URL"), map.For(ShortcutIds.CopyExtra), _ => clipboard.SetTextAsync(url)),
         ]);
 }

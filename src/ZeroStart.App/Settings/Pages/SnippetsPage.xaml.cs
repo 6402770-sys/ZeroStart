@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using Wpf.Ui.Controls;
@@ -75,7 +76,7 @@ public partial class SnippetsPage : Page
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not Row row) return;
-        if (!await EntryDialogs.ConfirmAsync(_host, "¿Eliminar el snippet?", $"Se va a eliminar «{row.Snippet.Name}».", "Eliminar")) return;
+        if (!await EntryDialogs.ConfirmAsync(_host, L.T("¿Eliminar el snippet?", "Delete the snippet?"), L.T($"Se va a eliminar «{row.Snippet.Name}».", $"«{row.Snippet.Name}» will be deleted."), L.T("Eliminar", "Delete"))) return;
         _ctx.Update(s => SnippetCrud.Remove(s, row.Snippet.Keyword).Settings ?? s);
         Reload();
     }

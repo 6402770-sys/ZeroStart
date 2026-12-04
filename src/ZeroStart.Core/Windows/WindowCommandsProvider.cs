@@ -1,3 +1,4 @@
+using ZeroStart.Core.Localization;
 using ZeroStart.Core.Shortcuts;
 using System.Globalization;
 using ZeroStart.Core.Search;
@@ -10,7 +11,7 @@ namespace ZeroStart.Core.Windows;
 /// </summary>
 public sealed class WindowCommandsProvider : ISearchProvider
 {
-    public const string SectionName = "Comandos";
+    public static string SectionName => L.T("Comandos", "Commands");
     public const int GlobalResults = 5;
     public const int PrefixedResults = 50;
 
@@ -52,7 +53,7 @@ public sealed class WindowCommandsProvider : ISearchProvider
         var list = new List<SearchResult>();
         if (nq.Length == 0)
         {
-            var sorted = _items.OrderBy(i => i.Command.Title, StringComparer.Create(new CultureInfo("es-AR"), true)).ToList();
+            var sorted = _items.OrderBy(i => i.Command.Title, StringComparer.Create(L.Culture, true)).ToList();
             for (int i = 0; i < sorted.Count; i++) list.Add(ToResult(sorted[i].Command, subtitle, 0.9 - i * 0.001));
             return ValueTask.FromResult<IReadOnlyList<SearchResult>>(list);
         }
@@ -78,15 +79,15 @@ public sealed class WindowCommandsProvider : ISearchProvider
         if (h != 0 && _windows.IsAlive(h))
         {
             string? title = _windows.GetTitle(h);
-            if (!string.IsNullOrWhiteSpace(title)) return "Ventana: " + title;
+            if (!string.IsNullOrWhiteSpace(title)) return L.T("Ventana: ", "Window: ") + title;
         }
-        return "Ventana anterior";
+        return L.T("Ventana anterior", "Previous window");
     }
 
     private SearchResult ToResult(WindowCommand c, string subtitle, double score) =>
         new("cmd:" + c.Id, c.Title, subtitle, IconRef.FromGlyph(c.Glyph), SectionName, score,
         [
-            new ResultAction("Aplicar", new Shortcut(false, false, false, "Enter"), _ => Task.Run(() => Run(c))),
+            new ResultAction(L.T("Aplicar", "Apply"), new Shortcut(false, false, false, "Enter"), _ => Task.Run(() => Run(c))),
         ]);
 
     private void Run(WindowCommand c)
