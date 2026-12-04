@@ -28,7 +28,9 @@ Windows 11 23H2 o posterior (x64). El ejecutable publicado es autocontenido: no 
 
 ## Instalación
 
-Descargá `ZeroStart-<versión>-win-x64.zip` desde [Releases](https://github.com/6402770-sys/ZeroStart/releases/latest), descomprimilo en una carpeta (por ejemplo `%LOCALAPPDATA%\Programs\ZeroStart`) y ejecutá `ZeroStart.exe`. Es autocontenido: el exe más unas DLL nativas de WPF y SQLite que tienen que quedar al lado. Como no está firmado, Windows SmartScreen puede avisar la primera vez: "Más información" → "Ejecutar de todas formas".
+Descargá `ZeroStart-Setup-<versión>.exe` desde [Releases](https://github.com/6402770-sys/ZeroStart/releases/latest) y ejecutalo. Instala para tu usuario, sin pedir permisos de administrador, en `%LOCALAPPDATA%\Programs\ZeroStart`. Agrega ZeroStart al menú Inicio y a Configuración → Aplicaciones (para desinstalarlo). Para actualizar, ejecutá el Setup nuevo: cierra ZeroStart, lo reemplaza y conserva tu configuración. Como no está firmado, Windows SmartScreen puede avisar la primera vez: "Más información" → "Ejecutar de todas formas".
+
+Versión portable: `ZeroStart-<versión>-win-x64.zip`. Descomprimilo en una carpeta y ejecutá `ZeroStart.exe`; las DLL tienen que quedar al lado del exe.
 
 Para compilarlo vos:
 
@@ -37,6 +39,8 @@ dotnet publish src/ZeroStart.App -c Release -r win-x64 --self-contained -p:Publi
 ```
 
 Queda en `src\ZeroStart.App\bin\Release\net10.0-windows10.0.22621.0\win-x64\publish\`. Son `ZeroStart.App.exe` y seis DLL nativas (los `.pdb` son opcionales): copialos juntos donde quieras y ejecutá el exe. Las DLL nativas no van dentro del exe a propósito: así nunca se extraen a %TEMP% (ver "Ventanas de administrador"). La primera vez aparece una pantalla de bienvenida donde elegís si usar la tecla Windows y si iniciar con Windows.
+
+El instalador y el zip de la release se arman con `installer\build.ps1`. Publica y deja `ZeroStart-Setup-<versión>.exe`, `ZeroStart-<versión>-win-x64.zip` y sus `.sha256` en `dist\`. La versión la toma de `Directory.Build.props`. Necesita Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
 
 Para desarrollar: `dotnet build ZeroStart.sln`, `dotnet test ZeroStart.sln` y `dotnet run --project src/ZeroStart.App`. Las compilaciones Debug nunca tocan el registro de Windows.
 
@@ -77,14 +81,20 @@ Por una restricción de Windows (UIPI), la tecla Windows no llega a ZeroStart cu
 - Pide el permiso de administrador (UAC) una sola vez, al activar la opción. Necesita una cuenta de administrador.
 - El ayudante usa ~20 MB y no gasta CPU en reposo; se cierra cuando cerrás ZeroStart y la próxima vez arranca solo, sin volver a pedir permiso.
 - A tener en cuenta: como pasa con cualquier tarea programada elevada, un programa malicioso que ya corra con tu usuario podría aprovecharla para obtener permisos de administrador sin el aviso de UAC (Microsoft no considera a UAC un límite de seguridad). Si eso te importa, dejá la opción apagada.
-- Para quitarlo: apagá la opción (pide permiso otra vez para borrar el ayudante). A mano: `schtasks /Delete /TN "\ZeroStart\ElevatedHook" /F` y borrá `C:\Program Files\ZeroStart\ElevatedHook`.
+- Para quitarlo: apagá la opción (pide permiso otra vez para borrar el ayudante); desinstalar ZeroStart también lo quita. A mano: `schtasks /Delete /TN "\ZeroStart\ElevatedHook" /F` y borrá `C:\Program Files\ZeroStart\ElevatedHook`.
 
 ## Desinstalar
 
-1. Salí desde el ícono de la bandeja (Salir).
-2. Desactivá "Iniciar con Windows" en Configuración antes de salir, o borrá el valor `ZeroStart` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
-3. Si activaste "También sobre apps de administrador", apagala antes (ver "Ventanas de administrador").
-4. Borrá la carpeta del programa y `%LOCALAPPDATA%\ZeroStart`.
+Desde Configuración de Windows → Aplicaciones → ZeroStart → Desinstalar. El desinstalador:
+- cierra ZeroStart;
+- quita el ayudante de apps de administrador, si estaba (pide permiso);
+- quita "Iniciar con Windows";
+- al final pregunta si borrar también tus datos (`%LOCALAPPDATA%\ZeroStart`).
+
+Con la versión portable:
+1. Apagá "También sobre apps de administrador" y "Iniciar con Windows".
+2. Salí desde la bandeja.
+3. Borrá la carpeta y `%LOCALAPPDATA%\ZeroStart`.
 
 ## Rendimiento
 
@@ -117,12 +127,12 @@ Se mide con `ZS_PERF=1` (escribe `%LOCALAPPDATA%\ZeroStart\perf.log`; sin esa va
 
 ZeroStart is a Raycast-style replacement for the Windows 11 Start menu: tap the Windows key, start typing and find apps, files, commands, windows, clipboard history and snippets. Built with C# / .NET 10 / WPF, focused on very low CPU and RAM use without losing speed.
 
-- **Download:** get `ZeroStart-<version>-win-x64.zip` from [Releases](https://github.com/6402770-sys/ZeroStart/releases/latest), extract it to a folder and run `ZeroStart.exe` (self-contained; keep the DLLs next to the exe; Windows 11 23H2+ x64). It is not code-signed, so SmartScreen may warn the first time: "More info" → "Run anyway".
+- **Download:** get `ZeroStart-Setup-<version>.exe` from [Releases](https://github.com/6402770-sys/ZeroStart/releases/latest) and run it. It installs per user, without administrator rights, and adds ZeroStart to Start and to Settings → Apps. Windows 11 23H2+ x64 is required. To update, run the new Setup. A portable zip is also available: extract it and keep the DLLs next to `ZeroStart.exe`. It is not code-signed, so SmartScreen may warn the first time: "More info" → "Run anyway".
 - **Language:** the UI follows your Windows language (Spanish or English); change it in Settings → General → Language.
 - **Open:** Windows key (tap) or Alt+Space. Prefixes: `>` commands, `/` files, `=` calculator, `cb ` clipboard, `w ` windows, `!` snippets. Type a path (`C:\…`, `~\…`) to browse folders.
 - **Privacy:** everything stays local in `%LOCALAPPDATA%\ZeroStart`. No telemetry, no accounts, nothing sent over the network.
 - **Administrator windows:** Windows does not deliver the Windows key to ZeroStart while an administrator app is in front. The optional Settings → General → "Also over administrator apps" installs a small helper in `C:\Program Files\ZeroStart\ElevatedHook` (it asks for permission once, uses ~20 MB and only listens for the Windows key; ZeroStart itself stays non-elevated). Like any elevated scheduled task, malware already running as your user could abuse it to get administrator rights without a UAC prompt; leave it off if that matters to you. To remove it, turn the option off; manually: `schtasks /Delete /TN "\ZeroStart\ElevatedHook" /F` and delete that folder.
-- **Uninstall:** turn off "Start with Windows", quit from the tray icon, then delete the exe and `%LOCALAPPDATA%\ZeroStart`.
+- **Uninstall:** Settings → Apps → ZeroStart → Uninstall. It also removes the administrator apps helper and "Start with Windows", and asks whether to delete your data.
 
 ## Licencia / License
 

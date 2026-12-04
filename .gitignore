@@ -491,3 +491,7 @@ $RECYCLE.BIN/
 *.db
 *.db-wal
 *.db-shm
+
+# Salidas de installer/build.ps1
+artifacts/
+dist/

@@ -20,6 +20,9 @@ public static class ElevatedHookProtocol
     public const string HookArg = "--elevated-hook";
     public const string InstallArg = "--install-elevated-hook";
     public const string UninstallArg = "--uninstall-elevated-hook";
+    /// <summary>Modos para el instalador de ZeroStart (proceso normal): actualizar o quitar el ayudante si está instalado.</summary>
+    public const string UpdateArg = "--update-elevated-hook";
+    public const string RemoveArg = "--remove-elevated-hook";
 
     /// <summary>Tarea programada bajo demanda (sin disparadores) que arranca el ayudante con el token elevado del usuario.</summary>
     public const string TaskName = @"\ZeroStart\ElevatedHook";

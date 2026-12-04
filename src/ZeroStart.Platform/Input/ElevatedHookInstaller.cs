@@ -83,6 +83,41 @@ public static class ElevatedHookInstaller
     public static bool IsInstalled()
         => File.Exists(ElevatedHookProtocol.InstalledExePath(ProgramFiles)) && RunSchtasks("/Query", "/TN", ElevatedHookProtocol.TaskName) == 0;
 
+    // --- Para el instalador de ZeroStart (proceso normal; piden UAC solo si hay algo que hacer) ----------------------------
+
+    /// <summary>
+    /// <c>--update-elevated-hook</c>: si el ayudante está instalado y es de otro build, lo reinstala desde este exe (UAC).
+    /// </summary>
+    /// <returns>0 si no hacía falta o salió bien; 1223 si se canceló el UAC; si no, el código del proceso elevado.</returns>
+    public static int UpdateIfInstalled()
+    {
+        if (!CanUse() || !IsInstalled()) return ExitOk;
+        string? self = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(self)) return ExitBadSource;
+        try
+        {
+            string? installed = FileVersionInfo.GetVersionInfo(ElevatedHookProtocol.InstalledExePath(ProgramFiles)).ProductVersion;
+            if (string.Equals(installed, FileVersionInfo.GetVersionInfo(self).ProductVersion, StringComparison.Ordinal)) return ExitOk;
+        }
+        catch (FileNotFoundException) { /* se reinstala */ }
+        return ToExitCode(RequestInstallAsync().GetAwaiter().GetResult());
+    }
+
+    /// <summary><c>--remove-elevated-hook</c>: si queda algo del ayudante (tarea o carpeta), lo quita (UAC).</summary>
+    public static int RemoveIfInstalled()
+    {
+        bool any = Directory.Exists(ElevatedHookProtocol.InstallDirectory(ProgramFiles))
+            || RunSchtasks("/Query", "/TN", ElevatedHookProtocol.TaskName) == 0;
+        return any ? ToExitCode(RequestUninstallAsync().GetAwaiter().GetResult()) : ExitOk;
+    }
+
+    private static int ToExitCode(HelperResult r) => r.Outcome switch
+    {
+        HelperOutcome.Ok => ExitOk,
+        HelperOutcome.Cancelled => ErrorCancelled,
+        _ => r.Code == 0 ? 1 : r.Code,
+    };
+
     /// <summary>Arranca el ayudante con su tarea (el usuario es dueño de la tarea: no pide UAC). Llamar fuera del hilo UI.</summary>
     public static bool StartHelper() => RunSchtasks("/Run", "/TN", ElevatedHookProtocol.TaskName) == 0;
 

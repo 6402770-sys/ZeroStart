@@ -102,7 +102,19 @@ public sealed class ElevatedHookService(SettingsStore store, Dispatcher dispatch
             if (!_disposed && ReferenceEquals(conn, _conn) && !conn.Connected) RetryHelperOnce();
         }), TaskScheduler.Default);
 
-    private static void StartHelperInBackground() => Task.Run(() => ElevatedHookInstaller.StartHelper());
+    /// <summary>
+    /// Arranca el ayudante. Si la tarea no existe (se desinstaló ZeroStart conservando los datos, o se borró a mano) la opción se
+    /// apaga sola, para que el interruptor no diga "prendido" sin ayudante; prenderla de nuevo lo reinstala.
+    /// </summary>
+    private void StartHelperInBackground() => Task.Run(() =>
+    {
+        if (ElevatedHookInstaller.StartHelper() || ElevatedHookInstaller.IsInstalled()) return;
+        dispatcher.BeginInvoke(() =>
+        {
+            if (!_disposed && store.Current.General.ElevatedHook)
+                store.Update(s => s with { General = s.General with { ElevatedHook = false } });
+        });
+    });
 
     public void Dispose()
     {

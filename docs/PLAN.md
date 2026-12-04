@@ -158,3 +158,27 @@ Riesgo residual documentado en el README: malware que ya corra con el usuario po
 El ayudante ocupa ~21 MB privados y ~14 MB de working set tras recortarse una vez.
 
 Prueba en vivo del usuario: instalar (UAC), Win sobre AmericasLauncher y sobre ventanas normales sin doble disparo, desinstalar (tarea y carpeta borradas) y reinstalar. Una falla aislada justo al activar, probablemente porque el ayudante todavía arrancaba; después de 2 minutos de reposo, ninguna falla. Al cerrar ZeroStart el ayudante sale y al reabrirlo arranca sin UAC.
+
+### [x] F8 · Instalador (2026-12-04, v1.0.2)
+El usuario pidió un instalador porque el zip suelto (exe + 6 DLL) "no va". Se usa Inno Setup 6 (`installer/ZeroStart.iss`, `installer/build.ps1`), instalado por usuario con winget con OK del usuario. Instala por usuario, sin admin, en `%LOCALAPPDATA%\Programs\ZeroStart`, con acceso en el menú Inicio y entrada en Aplicaciones. Usa lzma2 sólido: el Setup pesa 59 MB contra los 85 MB del zip. Idioma según la UI de Windows; inglés si no es español ni inglés.
+
+La app suma modos sin WPF:
+- `--quit`: comando "quit" por el pipe ZeroStart.Show; espera a que el proceso salga, en ~1 s.
+- `--update-elevated-hook`: reinstala el ayudante con UAC solo si está instalado y es de otro build (compara ProductVersion).
+- `--remove-elevated-hook`: lo quita con UAC solo si queda algo.
+
+Si al arrancar el ayudante no existe (se desinstaló conservando datos), la opción se apaga sola.
+
+Instalador:
+- Al instalar: `--quit` de la copia instalada y `taskkill /F` de copias sueltas (las v1.0.0/1.0.1 no conocen `--quit`). Después, si "Iniciar con Windows" existía, lo apunta al exe instalado (`"exe" --background`, el mismo formato que `StartupEntry`).
+- Al desinstalar: `--quit`, `--remove-elevated-hook`, borra el valor Run y pregunta si borrar `%LOCALAPPDATA%\ZeroStart` (por defecto No).
+
+El zip portable sigue en la release.
+
+Probado:
+- Instalación interactiva del usuario sobre el build suelto con el ayudante: UAC de actualización y Win sobre AmericasLauncher OK.
+- Actualización en silencio con la app corriendo.
+- Migración desde una copia suelta: el valor Run queda apuntando al exe instalado.
+- Desinstalación en silencio y la interactiva del usuario con el ayudante instalado: deja todo limpio y conserva los datos.
+
+En el primer intento interactivo, el valor Run quedó apuntando a la copia vieja, y en la reproducción no pasó. Por eso el instalador ahora lo escribe directamente.

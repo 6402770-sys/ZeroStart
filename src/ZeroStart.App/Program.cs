@@ -23,6 +23,13 @@ public static class Program
                 return args.Length == 2 ? ElevatedHookInstaller.InstallFromElevated(args[1]) : ElevatedHookInstaller.ExitBadArgs;
             if (string.Equals(mode, ElevatedHookProtocol.UninstallArg, StringComparison.OrdinalIgnoreCase))
                 return ElevatedHookInstaller.UninstallFromElevated();
+            // Para el instalador/desinstalador (installer/ZeroStart.iss).
+            if (string.Equals(mode, ShowPipe.QuitArg, StringComparison.OrdinalIgnoreCase))
+                return ShowPipe.QuitRunningInstance();
+            if (string.Equals(mode, ElevatedHookProtocol.UpdateArg, StringComparison.OrdinalIgnoreCase))
+                return ElevatedHookInstaller.UpdateIfInstalled();
+            if (string.Equals(mode, ElevatedHookProtocol.RemoveArg, StringComparison.OrdinalIgnoreCase))
+                return ElevatedHookInstaller.RemoveIfInstalled();
         }
         return RunWpf();
     }

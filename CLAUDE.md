@@ -7,6 +7,7 @@ Reemplazo del menú Inicio de Windows 11 tipo Raycast. C# / .NET 10 / WPF + WPF-
 - Test: `dotnet test ZeroStart.sln`
 - Run: `dotnet run --project src/ZeroStart.App`
 - Publish: `dotnet publish src/ZeroStart.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`
+- Release (Setup + zip portable en `dist\`): `powershell -ExecutionPolicy Bypass -File installer\build.ps1` (Inno Setup 6). Subir `<Version>` en `Directory.Build.props` antes.
 
 ## Reglas no obvias
 - `ZeroStart.Core` no referencia WPF ni Win32. Lo nativo va en `ZeroStart.Platform` detrás de interfaces de Core.

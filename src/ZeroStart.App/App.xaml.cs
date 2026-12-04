@@ -121,7 +121,10 @@ public partial class App : Application
 
         _cts = new CancellationTokenSource();
         // Una segunda instancia solo muestra la ventana.
-        _ = ShowPipe.RunServerAsync(() => { PerfLog.MarkShowRequest(); Dispatcher.BeginInvoke(launcher.ShowFromPipe); if (KeyboardHook.Diagnostics) Dispatcher.BeginInvoke(WriteKeyLog); }, _cts.Token);
+        _ = ShowPipe.RunServerAsync(
+            () => { PerfLog.MarkShowRequest(); Dispatcher.BeginInvoke(launcher.ShowFromPipe); if (KeyboardHook.Diagnostics) Dispatcher.BeginInvoke(WriteKeyLog); },
+            () => Dispatcher.BeginInvoke(() => Shutdown()), // "--quit" del instalador/desinstalador
+            _cts.Token);
 
         StartInput(launcher);
         StartBackgroundServices(launcher);
