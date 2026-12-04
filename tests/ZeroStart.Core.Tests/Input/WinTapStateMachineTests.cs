@@ -23,7 +23,7 @@ public class WinTapStateMachineTests
     public void SoloTap_Fires_AndInjectsMask()
     {
         Key(L, true).Should().Be((WinTapAction.Pass, false));
-        Key(L, false).Should().Be((WinTapAction.PassAndInjectMask, true));
+        Key(L, false).Should().Be((WinTapAction.ReplayWithMask, true));
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class WinTapStateMachineTests
     {
         Key(L, true);
         for (int i = 0; i < 10; i++) Key(L, true).Fired.Should().BeFalse();
-        Key(L, false).Should().Be((WinTapAction.PassAndInjectMask, true));
+        Key(L, false).Should().Be((WinTapAction.ReplayWithMask, true));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class WinTapStateMachineTests
         Key(L, true);
         Key(Mask, true, own: true).Should().Be((WinTapAction.Pass, false));
         Key(Mask, false, own: true).Should().Be((WinTapAction.Pass, false));
-        Key(L, false).Should().Be((WinTapAction.PassAndInjectMask, true));
+        Key(L, false).Should().Be((WinTapAction.ReplayWithMask, true));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class WinTapStateMachineTests
         Key(L, true);
         Key(R, true);
         Key(L, false).Fired.Should().BeFalse();
-        Key(R, false).Should().Be((WinTapAction.PassAndInjectMask, true));
+        Key(R, false).Should().Be((WinTapAction.ReplayWithMask, true));
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class WinTapStateMachineTests
         _sm.OnKey(0x4C, true, false, 1100, out _);
         // Mucho después, el usuario vuelve y toca Win.
         _sm.OnKey(L, true, false, 60_000, out _);
-        _sm.OnKey(L, false, false, 60_080, out bool fired).Should().Be(WinTapAction.PassAndInjectMask);
+        _sm.OnKey(L, false, false, 60_080, out bool fired).Should().Be(WinTapAction.ReplayWithMask);
         fired.Should().BeTrue();
     }
 

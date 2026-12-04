@@ -82,7 +82,7 @@ public sealed unsafe class KeyboardHook : IDisposable
             try
             {
                 var k = (KBDLLHOOKSTRUCT*)lParam.Value;
-                self.Handle(k);
+                if (self.Handle(k)) return new LRESULT(1); // Win-up físico suprimido: ya se inyectó máscara + Win-up propio
             }
             catch
             {
@@ -92,7 +92,8 @@ public sealed unsafe class KeyboardHook : IDisposable
         return PInvoke.CallNextHookEx(default, nCode, wParam, lParam);
     }
 
-    private void Handle(KBDLLHOOKSTRUCT* k)
+    /// <returns>true si el evento se suprime (no llega a Windows).</returns>
+    private bool Handle(KBDLLHOOKSTRUCT* k)
     {
         bool isDown = (k->flags & KBDLLHOOKSTRUCT_FLAGS.LLKHF_UP) == 0;
         bool own = (k->flags & KBDLLHOOKSTRUCT_FLAGS.LLKHF_INJECTED) != 0 && k->dwExtraInfo == InjectedMarker;
@@ -104,24 +105,34 @@ public sealed unsafe class KeyboardHook : IDisposable
             sink.OnKey(new KeyEvent((ushort)k->vkCode, (ushort)k->scanCode, (uint)k->flags, k->time, isDown));
 
         var action = _machine.OnKey((ushort)k->vkCode, isDown, own, k->time, out bool fired);
-        if (action == WinTapAction.PassAndInjectMask)
-            InjectMask(); // antes de devolver el control: Windows ve una tecla no-Win entre el Win-down y el Win-up
+        bool swallow = action == WinTapAction.ReplayWithMask && ReplayWithMask((ushort)k->vkCode);
 
         if (fired) _onWinTap();
+        return swallow;
     }
 
-    private static void InjectMask()
+    /// <summary>
+    /// Inyecta máscara (down/up) y el Win-up en un solo SendInput, en ese orden: Windows ve una tecla no-Win entre el
+    /// Win-down y el Win-up y no abre su Inicio. Inyectar solo la máscara y dejar pasar el Win-up físico era una carrera:
+    /// con una app en primer plano que demora la entrada (launchers de juegos, overlays) el Win-up llegaba antes.
+    /// Devuelve true solo si entraron los tres eventos; si no (p. ej. UIPI con una ventana elevada), el Win-up físico
+    /// tiene que pasar para que Win no quede apretado.
+    /// </summary>
+    private static bool ReplayWithMask(ushort winVk)
     {
-        INPUT* inputs = stackalloc INPUT[2];
-        for (int i = 0; i < 2; i++)
+        INPUT* inputs = stackalloc INPUT[3];
+        for (int i = 0; i < 3; i++)
         {
             inputs[i] = default;
             inputs[i].type = INPUT_TYPE.INPUT_KEYBOARD;
-            inputs[i].ki.wVk = (VIRTUAL_KEY)VkMask;
             inputs[i].ki.dwExtraInfo = InjectedMarker;
-            inputs[i].ki.dwFlags = i == 0 ? 0 : KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP;
         }
-        PInvoke.SendInput(2, inputs, sizeof(INPUT));
+        inputs[0].ki.wVk = (VIRTUAL_KEY)VkMask;
+        inputs[1].ki.wVk = (VIRTUAL_KEY)VkMask;
+        inputs[1].ki.dwFlags = KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP;
+        inputs[2].ki.wVk = (VIRTUAL_KEY)winVk;
+        inputs[2].ki.dwFlags = KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP | KEYBD_EVENT_FLAGS.KEYEVENTF_EXTENDEDKEY; // LWin/RWin son extendidas
+        return PInvoke.SendInput(3, inputs, sizeof(INPUT)) == 3;
     }
 
     public void Dispose()

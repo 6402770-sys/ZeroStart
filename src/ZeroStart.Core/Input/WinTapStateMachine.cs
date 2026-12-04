@@ -7,10 +7,12 @@ public enum WinTapAction
     Pass,
 
     /// <summary>
-    /// Dejar pasar el Win-up de un toque solitario, pero antes inyectar una tecla "máscara"
-    /// para que Windows no abra su menú Inicio. Implica que el toque se disparó.
+    /// Win-up de un toque solitario (implica que el toque se disparó): para que Windows no abra su menú Inicio, el hook
+    /// suprime el Win-up físico e inyecta en un solo lote una tecla "máscara" y un Win-up propio. Así la máscara llega
+    /// siempre antes que el Win-up, aunque la app en primer plano demore la entrada. Si la inyección falla, el Win-up
+    /// físico pasa igual (nunca queda Win apretado).
     /// </summary>
-    PassAndInjectMask,
+    ReplayWithMask,
 }
 
 /// <summary>
@@ -82,7 +84,7 @@ public sealed class WinTapStateMachine
             if (!tap) return WinTapAction.Pass;
 
             fired = true;
-            return WinTapAction.PassAndInjectMask;
+            return WinTapAction.ReplayWithMask;
         }
 
         if (isDown && (_lWinDown || _rWinDown)) _combo = true;
