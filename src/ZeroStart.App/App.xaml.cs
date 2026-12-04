@@ -119,7 +119,7 @@ public partial class App : Application
 
         _cts = new CancellationTokenSource();
         // Una segunda instancia solo muestra la ventana.
-        _ = ShowPipe.RunServerAsync(() => { PerfLog.MarkShowRequest(); Dispatcher.BeginInvoke(launcher.ShowFromPipe); }, _cts.Token);
+        _ = ShowPipe.RunServerAsync(() => { PerfLog.MarkShowRequest(); Dispatcher.BeginInvoke(launcher.ShowFromPipe); if (KeyboardHook.Diagnostics) Dispatcher.BeginInvoke(WriteKeyLog); }, _cts.Token);
 
         StartInput(launcher);
         StartBackgroundServices(launcher);
@@ -228,11 +228,15 @@ public partial class App : Application
         var general = settings.Current.General;
         // Los callbacks corren en el hilo del hook: solo encolan al Dispatcher y salen.
         Action toggle = () => Dispatcher.BeginInvoke(launcher.Toggle);
+        // Con ZS_KEYLOG=1 el toque de Win también guarda el registro del hook (en el hilo UI, con prioridad baja).
+        Action winTap = KeyboardHook.Diagnostics
+            ? () => { Dispatcher.BeginInvoke(launcher.Toggle); Dispatcher.BeginInvoke(WriteKeyLog, System.Windows.Threading.DispatcherPriority.Background); }
+            : toggle;
 
         _hookThread = new HookThread();
         _hookThread.Start();
 
-        _keyboardHook = new KeyboardHook(_hookThread, new WinTapStateMachine { Enabled = general.WinKeyEnabled }, toggle);
+        _keyboardHook = new KeyboardHook(_hookThread, new WinTapStateMachine { Enabled = general.WinKeyEnabled }, winTap);
         _keyboardHook.Start();
 
         _hotkeys = new GlobalHotkeyService(_hookThread);
@@ -320,10 +324,30 @@ public partial class App : Application
         catch { /* al salir no importa */ }
     }
 
+    /// <summary>Con ZS_KEYLOG=1, al salir guarda los últimos eventos del hook en %LOCALAPPDATA%\ZeroStart\keylog.txt.</summary>
+    private static void WriteKeyLog()
+    {
+        if (!KeyboardHook.Diagnostics) return;
+        try
+        {
+            var names = new Dictionary<uint, string>();
+            string Name(uint pid)
+            {
+                if (names.TryGetValue(pid, out var n)) return n;
+                try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); n = p.ProcessName; }
+                catch { n = "?"; }
+                return names[pid] = n;
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(AppPaths.Root, "keylog.txt"), KeyboardHook.DiagnosticsText(Name));
+        }
+        catch { /* diagnóstico: nunca falla la salida */ }
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         _cts?.Cancel();
         StopInput();
+        WriteKeyLog();
         _clipboardListener?.Dispose();
         FlushFrecency();
         _services?.Dispose();

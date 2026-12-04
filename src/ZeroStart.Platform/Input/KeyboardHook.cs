@@ -105,10 +105,69 @@ public sealed unsafe class KeyboardHook : IDisposable
             sink.OnKey(new KeyEvent((ushort)k->vkCode, (ushort)k->scanCode, (uint)k->flags, k->time, isDown));
 
         var action = _machine.OnKey((ushort)k->vkCode, isDown, own, k->time, out bool fired);
+        s_lastSent = -1;
         bool swallow = action == WinTapAction.ReplayWithMask && ReplayWithMask((ushort)k->vkCode);
+        if (Diagnostics) Record(k, own, action, swallow);
 
         if (fired) _onWinTap();
         return swallow;
+    }
+
+    // --- Diagnóstico opt-in (ZS_KEYLOG=1) ------------------------------------------------------------------------
+    // El hook solo copia un struct a un arreglo fijo (sin I/O, locks ni asignaciones); el texto se arma fuera del hook.
+
+    /// <summary>Con ZS_KEYLOG=1 se registran los últimos eventos del hook; sin la variable no cuesta nada.</summary>
+    public static readonly bool Diagnostics = Environment.GetEnvironmentVariable("ZS_KEYLOG") == "1";
+
+    private struct DiagEntry
+    {
+        public uint Vk, Scan, Flags, Time, ForegroundPid;
+        public bool Own, Swallowed;
+        public WinTapAction Action;
+        public int Sent, LastError;
+        public nuint ExtraInfo;
+    }
+
+    private const int DiagSize = 512;
+    private static readonly DiagEntry[] s_diag = Diagnostics ? new DiagEntry[DiagSize] : [];
+    private static int s_diagCount;
+    private static int s_lastSent = -1, s_lastError;
+
+    private static void Record(KBDLLHOOKSTRUCT* k, bool own, WinTapAction action, bool swallowed)
+    {
+        uint pid = 0;
+        PInvoke.GetWindowThreadProcessId(PInvoke.GetForegroundWindow(), &pid);
+        ref var e = ref s_diag[s_diagCount % DiagSize];
+        e.Vk = k->vkCode;
+        e.Scan = k->scanCode;
+        e.Flags = (uint)k->flags;
+        e.Time = k->time;
+        e.ExtraInfo = k->dwExtraInfo;
+        e.ForegroundPid = pid;
+        e.Own = own;
+        e.Action = action;
+        e.Swallowed = swallowed;
+        e.Sent = s_lastSent;
+        e.LastError = s_lastError;
+        s_diagCount++;
+    }
+
+    /// <summary>Texto de los últimos eventos registrados (fuera del hilo del hook). Vacío sin ZS_KEYLOG=1.</summary>
+    public static string DiagnosticsText(Func<uint, string> processName)
+    {
+        if (!Diagnostics) return "";
+        int count = s_diagCount, start = Math.Max(0, count - DiagSize);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("time\tvk\tscan\tflags\textra\town\tfgPid\tfgProc\taction\tsent\tlastError\tswallowed");
+        for (int i = start; i < count; i++)
+        {
+            var e = s_diag[i % DiagSize];
+            sb.Append(e.Time).Append('\t').Append("0x").Append(e.Vk.ToString("X2")).Append('\t').Append(e.Scan).Append('\t')
+              .Append("0x").Append(e.Flags.ToString("X2")).Append('\t').Append("0x").Append(((ulong)e.ExtraInfo).ToString("X")).Append('\t')
+              .Append(e.Own).Append('\t').Append(e.ForegroundPid).Append('\t').Append(processName(e.ForegroundPid)).Append('\t')
+              .Append(e.Action).Append('\t').Append(e.Sent).Append('\t').Append(e.LastError).Append('\t').Append(e.Swallowed).AppendLine();
+        }
+        return sb.ToString();
     }
 
     /// <summary>
@@ -132,7 +191,9 @@ public sealed unsafe class KeyboardHook : IDisposable
         inputs[1].ki.dwFlags = KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP;
         inputs[2].ki.wVk = (VIRTUAL_KEY)winVk;
         inputs[2].ki.dwFlags = KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP | KEYBD_EVENT_FLAGS.KEYEVENTF_EXTENDEDKEY; // LWin/RWin son extendidas
-        return PInvoke.SendInput(3, inputs, sizeof(INPUT)) == 3;
+        uint sent = PInvoke.SendInput(3, inputs, sizeof(INPUT));
+        if (Diagnostics) { s_lastSent = (int)sent; s_lastError = Marshal.GetLastPInvokeError(); }
+        return sent == 3;
     }
 
     public void Dispose()
