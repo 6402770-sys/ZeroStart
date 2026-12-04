@@ -1,7 +1,7 @@
 # ZeroStart: especificación
 
 Reemplazo del menú Inicio de Windows 11: un launcher con mejor diseño, mejor organizado y con features tipo Raycast.
-La investigación previa está en [RESEARCH.md](RESEARCH.md).
+La investigación previa no está en el repo.
 
 ## Objetivos (MVP)
 1. Al tocar **Win sola** se abre ZeroStart en lugar del menú Inicio, en menos de 150 ms desde que está en memoria.

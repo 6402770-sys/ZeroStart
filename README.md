@@ -2,6 +2,8 @@
 
 Un reemplazo del menú Inicio de Windows 11, al estilo Raycast: tocás la tecla Windows, empezás a escribir y encontrás apps, archivos, comandos, ventanas, portapapeles y snippets. Hecho en C# / .NET 10 / WPF, con prioridad en gastar poca CPU y poca RAM sin perder velocidad.
 
+**[Descargar la última versión](https://github.com/6402770-sys/ZeroStart/releases/latest)** · [English below](#english)
+
 ## Features
 
 - **F1 Activación:** la tecla Windows sola (o Alt+Space, configurable) abre y cierra el launcher; Esc o perder el foco lo cierra. Ícono en la bandeja.
@@ -16,12 +18,19 @@ Un reemplazo del menú Inicio de Windows 11, al estilo Raycast: tocás la tecla 
 - **F10 Snippets:** plantillas con `{date}`, `{time}` y `{clipboard}`, y autoexpansión por keyword.
 - **F11 Configuración:** ventana propia con todas las opciones.
 - **F12 Arranque:** inicia con Windows, instancia única y onboarding en el primer uso.
+- **Explorar carpetas:** escribí una ruta (`C:\…`, `~\…`, `%TEMP%\…`) y navegá con Tab/→ para entrar y Retroceso para subir.
+- **Acciones de archivo** como el menú contextual de Windows 11, con "Mostrar más opciones" para el menú completo.
+- **Idiomas:** español e inglés (Configuración → General → Idioma).
 
 ## Requisitos
 
 Windows 11 23H2 o posterior (x64). El ejecutable publicado es autocontenido: no hace falta instalar .NET.
 
 ## Instalación
+
+Descargá `ZeroStart.exe` desde [Releases](https://github.com/6402770-sys/ZeroStart/releases/latest), copialo donde quieras y ejecutalo. Es un único ejecutable autocontenido. Como no está firmado, Windows SmartScreen puede avisar la primera vez: "Más información" → "Ejecutar de todas formas".
+
+Para compilarlo vos:
 
 ```powershell
 dotnet publish src/ZeroStart.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
@@ -50,7 +59,7 @@ Para desarrollar: `dotnet build ZeroStart.sln`, `dotnet test ZeroStart.sln` y `d
 
 ## Configuración
 
-Desde el ícono de la bandeja (Configuración) o el engranaje del launcher: General, Apps y categorías, Archivos, Portapapeles, Snippets, Web y quicklinks, Ventanas, Atajos y Apariencia (tema del sistema, claro u oscuro). Los cambios se aplican en caliente.
+Desde el ícono de la bandeja (Configuración) o el engranaje del launcher: General, Apps y categorías, Archivos, Portapapeles, Snippets, Web y quicklinks, Ventanas, Atajos y Apariencia (tema del sistema, claro u oscuro). Los cambios se aplican en caliente, salvo el idioma y el cambio de fondo entre Sólido y Acrílico/Mica, que piden reiniciar.
 
 ## Datos y privacidad
 
@@ -92,3 +101,17 @@ Por modo de fondo (build publicado, mediana de 3 corridas, ZS_PERF=1, ocultar = 
 
 Acrílico y Mica superan el objetivo de 70 MB oculto (usan D3D); con el launcher abierto sin trim previo llegan a 114-141 MB.
 Se mide con `ZS_PERF=1` (escribe `%LOCALAPPDATA%\ZeroStart\perf.log`; sin esa variable no cuesta nada). El tiempo de apertura es hasta el primer frame renderizado (render por software).
+
+## English
+
+ZeroStart is a Raycast-style replacement for the Windows 11 Start menu: tap the Windows key, start typing and find apps, files, commands, windows, clipboard history and snippets. Built with C# / .NET 10 / WPF, focused on very low CPU and RAM use without losing speed.
+
+- **Download:** get `ZeroStart.exe` from [Releases](https://github.com/6402770-sys/ZeroStart/releases/latest) and run it (single self-contained file, Windows 11 23H2+ x64). It is not code-signed, so SmartScreen may warn the first time: "More info" → "Run anyway".
+- **Language:** the UI follows your Windows language (Spanish or English); change it in Settings → General → Language.
+- **Open:** Windows key (tap) or Alt+Space. Prefixes: `>` commands, `/` files, `=` calculator, `cb ` clipboard, `w ` windows, `!` snippets. Type a path (`C:\…`, `~\…`) to browse folders.
+- **Privacy:** everything stays local in `%LOCALAPPDATA%\ZeroStart`. No telemetry, no accounts, nothing sent over the network.
+- **Uninstall:** turn off "Start with Windows", quit from the tray icon, then delete the exe and `%LOCALAPPDATA%\ZeroStart`.
+
+## Licencia / License
+
+[MIT](LICENSE)

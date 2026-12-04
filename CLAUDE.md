@@ -19,5 +19,5 @@ Reemplazo del menú Inicio de Windows 11 tipo Raycast. C# / .NET 10 / WPF + WPF-
 - Nunca usar Everything ni otro indexador externo para archivos.
 
 ## Docs
-- Spec: `docs/SPEC.md` · Plan y estado: `docs/PLAN.md` · Investigación REA de Raycast: `docs/RESEARCH.md`
+- Spec: `docs/SPEC.md` · Plan y estado: `docs/PLAN.md` · Investigación previa (fuera del repo, local): `%USERPROFILE%\Documents\ZeroStart-privado\RESEARCH.md`
 - Mapa de archivos: `filemap.md` (actualizarlo al agregar o mover archivos)

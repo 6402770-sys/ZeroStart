@@ -6,7 +6,6 @@ Directory.Build.props — Nullable, ImplicitUsings, LangVersion, warnings como e
 ZeroStart.sln — solución
 docs/SPEC.md — especificación del MVP (features, arquitectura, diseño)
 docs/PLAN.md — tareas, tiers y estado
-docs/RESEARCH.md — análisis REA de Raycast para Windows y cómo se traduce a ZeroStart
 src/ZeroStart.Core/ — sin WPF ni Win32: modelos, búsqueda, storage
 src/ZeroStart.Core/AppPaths.cs — rutas de datos en %LOCALAPPDATA%\ZeroStart (EnsureCreated)
 src/ZeroStart.Core/Localization/L.cs — idioma de la UI (es/en): L.T(es, en), L.Culture, Resolve("System"|"es"|"en"); se fija una vez al arrancar

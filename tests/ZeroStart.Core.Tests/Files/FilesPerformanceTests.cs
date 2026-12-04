@@ -7,6 +7,14 @@ using Xunit.Abstractions;
 
 namespace ZeroStart.Core.Tests.Files;
 
+/// <summary>Mide tiempos: corre sola, después de los tests en paralelo, para que la carga de los demás no la vuelva inestable.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class PerformanceCollection
+{
+    public const string Name = "Medición de rendimiento";
+}
+
+[Collection(PerformanceCollection.Name)]
 public sealed class FilesPerformanceTests(ITestOutputHelper output) : FilesTestBase
 {
     private static readonly string[] Words =
