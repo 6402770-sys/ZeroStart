@@ -78,7 +78,7 @@ public sealed class FileIndexerTests : FilesTestBase
     {
         Touch("a.txt");
         var logs = new List<string>();
-        var ix = Track(new FileIndexer(Db, Settings(Path.Combine(Tmp, "nope"), Root), log: logs.Add));
+        var ix = Track(new FileIndexer(Db, Settings(Path.Combine(Tmp, "nope"), Root), log: logs.Add, lightRoots: () => [], driveRoots: () => []));
         ix.Start();
         (await WaitIdle(ix)).Should().BeTrue();
         Paths().Should().Equal(Path.Combine(Root, "a.txt"));

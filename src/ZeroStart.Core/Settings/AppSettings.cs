@@ -63,6 +63,22 @@ public sealed record FilesSettings
     /// <summary>Nombres de carpeta/archivo que el indexador omite.</summary>
     public IReadOnlyList<string> Exclusions { get; set; } = ["AppData", "node_modules", ".git", "bin", "obj"];
 
+    /// <summary>
+    /// "Light" (default): tus carpetas indexadas completas + solo CARPETAS (hasta 4 niveles) de Archivos de programa y de
+    /// las otras unidades fijas. "Full": además todas las unidades fijas completas (archivos y carpetas). Un valor
+    /// desconocido, o un settings.json sin la propiedad, cuenta como "Light"; usar <see cref="ResolveIndexMode"/>.
+    /// </summary>
+    public string IndexMode { get; set; } = IndexModes.Light;
+
+    /// <summary>
+    /// Solo con IndexMode = "Full": también indexa Windows, ProgramData, Recovery, PerfLogs, Config.Msi y las carpetas
+    /// ocultas+sistema. $Recycle.Bin y System Volume Information siguen excluidas. En Liviano se ignora. Default false.
+    /// </summary>
+    public bool IncludeSystemFolders { get; set; }
+
+    /// <summary>Normaliza <see cref="IndexMode"/> a <see cref="IndexModes.Light"/> o <see cref="IndexModes.Full"/>.</summary>
+    public string ResolveIndexMode() => IndexModes.Normalize(IndexMode);
+
     /// <summary>Expande variables de entorno en tiempo de ejecución y descarta entradas vacías.</summary>
     public IReadOnlyList<string> ResolveIndexedFolders()
     {
@@ -118,4 +134,15 @@ public sealed record WindowsSettings
 {
     /// <summary>commandId → hotkey (ej. "Ctrl+Alt+Left"). Vacío por defecto.</summary>
     public IReadOnlyDictionary<string, string> Hotkeys { get; set; } = new Dictionary<string, string>();
+}
+
+/// <summary>Valores de <see cref="FilesSettings.IndexMode"/>.</summary>
+public static class IndexModes
+{
+    public const string Light = "Light";
+    public const string Full = "Full";
+
+    /// <summary>"Full" (sin distinguir mayúsculas) es Full; cualquier otra cosa, incluido null, es Light.</summary>
+    public static string Normalize(string? value) =>
+        string.Equals(value?.Trim(), Full, StringComparison.OrdinalIgnoreCase) ? Full : Light;
 }

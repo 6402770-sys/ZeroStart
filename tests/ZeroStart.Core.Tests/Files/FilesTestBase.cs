@@ -36,7 +36,9 @@ public abstract class FilesTestBase : IDisposable
     protected FilesSettings Settings(params string[] roots) => new() { IndexedFolders = roots.Length == 0 ? [Root] : roots };
 
     protected FileIndexer NewIndexer(FilesSettings? settings = null, IndexerGate? gate = null, TimeSpan? quiet = null) =>
-        Track(new FileIndexer(Db, settings ?? Settings(), gate, quietPeriod: quiet ?? TimeSpan.FromMilliseconds(150)));
+        // Sin raíces secundarias reales: los tests no recorren Archivos de programa ni las unidades del equipo.
+        Track(new FileIndexer(Db, settings ?? Settings(), gate, quietPeriod: quiet ?? TimeSpan.FromMilliseconds(150),
+            lightRoots: () => [], driveRoots: () => []));
 
     protected string Touch(string rel, string content = "x")
     {

@@ -20,6 +20,10 @@ namespace ZeroStart.Core.Files;
 /// <item>Rescan completo si el último tiene más de 24 h o cambiaron carpetas/exclusiones; un Timer de un solo
 /// disparo se rearma tras cada escaneo completo.</item>
 /// </list>
+/// Además de las carpetas del usuario hay raíces secundarias SIN FileSystemWatcher (se refrescan con el rescan diario y
+/// "Reindexar"): en modo Liviano, "raíces livianas" (<see cref="LightRoots"/>: Archivos de programa y las otras unidades
+/// fijas; solo CARPETAS, hasta <see cref="LightDepth"/> niveles); en modo Completo, todas las unidades fijas completas
+/// (archivos y carpetas, sin límite de profundidad; tope <see cref="MaxRowsFull"/> filas).
 /// Limitación conocida: .NET puro no puede bajar la prioridad de E/S del hilo (haría falta SetThreadPriority con
 /// THREAD_MODE_BACKGROUND_BEGIN, que es Win32 y no va en Core): solo se baja la prioridad de CPU.
 /// </summary>
@@ -27,6 +31,12 @@ public sealed class FileIndexer : IDisposable
 {
     public const int BatchSize = 2000;
     public const int MaxRows = 500_000;
+
+    /// <summary>Tope de filas en modo Completo (todas las unidades).</summary>
+    public const int MaxRowsFull = 10_000_000;
+
+    /// <summary>Niveles que se indexan bajo una raíz liviana (la raíz es el nivel 0).</summary>
+    public const int LightDepth = 4;
     private const int SweepChunk = 5000;
     private static readonly TimeSpan RescanInterval = TimeSpan.FromHours(24);
     private static readonly TimeSpan MaxEventLatency = TimeSpan.FromSeconds(30);
@@ -40,6 +50,19 @@ public sealed class FileIndexer : IDisposable
     // pero LinkTarget == null, y se indexan. Los archivos con ReparsePoint (placeholders de la nube) también.
     private const FileAttributes ScanSkip = FileAttributes.Hidden | FileAttributes.System;
 
+    // Carpetas de sistema que nunca se indexan en el primer nivel de una raíz liviana.
+    private static readonly HashSet<string> FixedSystemExclusions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "$Recycle.Bin", "System Volume Information", "WindowsApps", "Windows", "ProgramData", "Recovery", "PerfLogs",
+        "Config.Msi",
+    };
+
+    // Con "Incluir carpetas del sistema" (modo Completo) solo quedan estas, siempre excluidas.
+    private static readonly HashSet<string> AlwaysExcluded = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "$Recycle.Bin", "System Volume Information",
+    };
+
     private const string UpsertSql =
         "INSERT INTO files(path, name, dir, is_dir, size, mtime, root, gen) " +
         "VALUES ($p, $n, $d, $i, $s, $m, $r, $g) " +
@@ -48,6 +71,8 @@ public sealed class FileIndexer : IDisposable
 
     private readonly Database _db;
     private readonly Action<string>? _log;
+    private readonly Func<IReadOnlyList<string>>? _lightRoots;
+    private readonly Func<IReadOnlyList<string>>? _driveRoots;
     private readonly TimeSpan _quiet;
     private readonly CancellationTokenSource _cts = new();
     private readonly Channel<WatchEvent> _events = Channel.CreateUnbounded<WatchEvent>(
@@ -77,15 +102,20 @@ public sealed class FileIndexer : IDisposable
     /// <param name="gate">Compuerta de pausa; si es null se crea una propia (disponible en <see cref="Gate"/>).</param>
     /// <param name="log">Diagnóstico (cap de filas, errores de watcher/escaneo).</param>
     /// <param name="quietPeriod">Silencio del watcher antes de aplicar un lote. Por defecto 2 s.</param>
+    /// <param name="lightRoots">Raíces livianas del modo Liviano (solo carpetas). Null = <see cref="LightRoots.Default"/>; inyectable para tests.</param>
+    /// <param name="driveRoots">Unidades que se indexan completas en modo Completo. Null = <see cref="LightRoots.FixedDrives"/>.</param>
     public FileIndexer(Database db, FilesSettings settings, IndexerGate? gate = null, Action<string>? log = null,
-        TimeSpan? quietPeriod = null)
+        TimeSpan? quietPeriod = null, Func<IReadOnlyList<string>>? lightRoots = null,
+        Func<IReadOnlyList<string>>? driveRoots = null)
     {
         _db = db;
         _log = log;
+        _lightRoots = lightRoots;
+        _driveRoots = driveRoots;
         _quiet = quietPeriod ?? TimeSpan.FromSeconds(2);
         _ownsGate = gate is null;
         Gate = gate ?? new IndexerGate();
-        _config = Config.From(settings);
+        _config = Config.From(settings, lightRoots, driveRoots);
         Gate.PausedChanged += OnGatePausedChanged;
     }
 
@@ -134,7 +164,7 @@ public sealed class FileIndexer : IDisposable
     /// <summary>Aplica nuevas carpetas/exclusiones: reinicia watchers y reescanea si cambió algo.</summary>
     public void ApplySettings(FilesSettings settings)
     {
-        var next = Config.From(settings);
+        var next = Config.From(settings, _lightRoots, _driveRoots);
         lock (_lock)
         {
             if (_disposed) return;
@@ -289,7 +319,7 @@ public sealed class FileIndexer : IDisposable
             foreach (var root in stale) DeleteRoot(conn, root, ct);
         }
 
-        foreach (var root in cfg.Roots)
+        foreach (var root in cfg.Roots.Concat(cfg.LightRoots).Concat(cfg.DriveRoots))
         {
             ct.ThrowIfCancellationRequested();
             if (!Directory.Exists(root))
@@ -328,10 +358,11 @@ public sealed class FileIndexer : IDisposable
         SetMeta(conn, MetaGen, gen.ToString());
         _lastGen = gen;
 
-        using var writer = new RowWriter(this, conn, root, gen, Math.Max(0, MaxRows - otherRows), otherRows, ct);
+        using var writer = new RowWriter(this, conn, root, gen, Math.Max(0, cfg.MaxRows - otherRows), otherRows, ct);
         try
         {
-            Walk(root, cfg, writer, ct);
+            if (cfg.IsLight(root)) WalkLight(root, cfg, writer, ct);
+            else Walk(root, cfg, writer, ct, drive: cfg.IsDrive(root));
             writer.Flush();
         }
         catch (OperationCanceledException)
@@ -341,7 +372,7 @@ public sealed class FileIndexer : IDisposable
 
         if (writer.CapReached)
         {
-            _log?.Invoke($"FileIndexer: se alcanzó el máximo de {MaxRows} filas; se detiene el escaneo de '{root}'.");
+            _log?.Invoke($"FileIndexer: se alcanzó el máximo de {cfg.MaxRows} filas; se detiene el escaneo de '{root}'.");
             Interlocked.Exchange(ref _count, CountRows(conn));
             RaiseStatus();
             return ScanResult.CapReached;
@@ -371,8 +402,12 @@ public sealed class FileIndexer : IDisposable
         return ScanResult.Done;
     }
 
-    /// <summary>Recorrido por niveles desde <paramref name="start"/> (su propia fila la agrega el llamador).</summary>
-    private static void Walk(string start, Config cfg, RowWriter writer, CancellationToken ct)
+    /// <summary>
+    /// Recorrido por niveles desde <paramref name="start"/> (su propia fila la agrega el llamador). Con <paramref name="drive"/>
+    /// (raíz de unidad del modo Completo) se aplican además las exclusiones fijas del sistema en el primer nivel y no se
+    /// desciende a las carpetas indexadas del usuario (se agregan como fila; las cubre su propio escaneo y su watcher).
+    /// </summary>
+    private static void Walk(string start, Config cfg, RowWriter writer, CancellationToken ct, bool drive = false)
     {
         var queue = new Queue<string>();
         queue.Enqueue(start);
@@ -381,11 +416,40 @@ public sealed class FileIndexer : IDisposable
             ct.ThrowIfCancellationRequested();
             try
             {
-                foreach (var e in Enumerate(dir, cfg.Exclusions))
+                foreach (var e in Enumerate(dir, drive ? cfg.DriveExclusions : cfg.Exclusions, drive && ReferenceEquals(dir, start) ? cfg.TopLevelExclusions : null,
+                           drive && cfg.IncludeSystem))
                 {
                     string path = Join(dir, e.Name);
                     if (!writer.Add(new FileRow(path, e.Name, dir, e.IsDir, e.Size, e.Mtime))) return;
-                    if (e.IsDir) queue.Enqueue(path);
+                    if (e.IsDir && !(drive && cfg.IsFullRoot(path))) queue.Enqueue(path);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Carpeta borrada o inaccesible a mitad del escaneo: se sigue con el resto.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Recorrido por niveles de una raíz liviana: solo carpetas, hasta <see cref="LightDepth"/> niveles. Una raíz
+    /// completa del usuario que cae adentro se agrega como carpeta pero no se recorre (la cubre su propio escaneo).
+    /// </summary>
+    private static void WalkLight(string start, Config cfg, RowWriter writer, CancellationToken ct)
+    {
+        var queue = new Queue<(string Dir, int Depth)>();
+        queue.Enqueue((start, 0));
+        while (queue.TryDequeue(out var item))
+        {
+            ct.ThrowIfCancellationRequested();
+            int childDepth = item.Depth + 1;
+            try
+            {
+                foreach (var e in EnumerateDirs(item.Dir, cfg.Exclusions, childDepth == 1))
+                {
+                    string path = Join(item.Dir, e.Name);
+                    if (!writer.Add(new FileRow(path, e.Name, item.Dir, true, 0, e.Mtime))) return;
+                    if (childDepth < LightDepth && !cfg.IsFullRoot(path)) queue.Enqueue((path, childDepth));
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -397,7 +461,7 @@ public sealed class FileIndexer : IDisposable
 
     private readonly record struct Entry(string Name, bool IsDir, long Size, long Mtime);
 
-    private static FileSystemEnumerable<Entry> Enumerate(string dir, HashSet<string> exclusions)
+    private static FileSystemEnumerable<Entry> EnumerateDirs(string dir, HashSet<string> exclusions, bool topLevel)
     {
         var options = new EnumerationOptions
         {
@@ -407,12 +471,38 @@ public sealed class FileIndexer : IDisposable
             AttributesToSkip = ScanSkip,
         };
         return new FileSystemEnumerable<Entry>(dir,
+            static (ref FileSystemEntry e) => new Entry(e.FileName.ToString(), true, 0, e.LastWriteTimeUtc.ToUnixTimeSeconds()),
+            options)
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry e) =>
+                e.IsDirectory
+                && !exclusions.GetAlternateLookup<ReadOnlySpan<char>>().Contains(e.FileName)
+                && !(topLevel && FixedSystemExclusions.GetAlternateLookup<ReadOnlySpan<char>>().Contains(e.FileName))
+                && !((e.Attributes & FileAttributes.ReparsePoint) != 0 && IsLinkDirectory(e.ToFullPath())),
+        };
+    }
+
+    /// <param name="topLevelFixed">Nombres de carpeta excluidos en este directorio (primer nivel de una unidad); null = ninguno.</param>
+    /// <param name="includeHiddenSystemDirs">true = las carpetas ocultas/de sistema se indexan (los archivos ocultos/de sistema siguen salteados).</param>
+    private static FileSystemEnumerable<Entry> Enumerate(string dir, HashSet<string> exclusions,
+        HashSet<string>? topLevelFixed = null, bool includeHiddenSystemDirs = false)
+    {
+        var options = new EnumerationOptions
+        {
+            IgnoreInaccessible = true,
+            RecurseSubdirectories = false,
+            ReturnSpecialDirectories = false,
+            AttributesToSkip = includeHiddenSystemDirs ? FileAttributes.None : ScanSkip,
+        };
+        return new FileSystemEnumerable<Entry>(dir,
             static (ref FileSystemEntry e) => new Entry(
                 e.FileName.ToString(), e.IsDirectory, e.IsDirectory ? 0 : e.Length, e.LastWriteTimeUtc.ToUnixTimeSeconds()),
             options)
         {
             ShouldIncludePredicate = (ref FileSystemEntry e) =>
                 !exclusions.GetAlternateLookup<ReadOnlySpan<char>>().Contains(e.FileName)
+                && !(topLevelFixed is not null && e.IsDirectory && topLevelFixed.GetAlternateLookup<ReadOnlySpan<char>>().Contains(e.FileName))
+                && !(includeHiddenSystemDirs && !e.IsDirectory && (e.Attributes & ScanSkip) != 0)
                 && !(e.IsDirectory && (e.Attributes & FileAttributes.ReparsePoint) != 0 && IsLinkDirectory(e.ToFullPath())),
         };
     }
@@ -794,37 +884,89 @@ public sealed class FileIndexer : IDisposable
 
     private sealed class Config
     {
-        private Config(string[] roots, HashSet<string> exclusions, string signature)
+        private readonly HashSet<string> _fullRoots;
+
+        private Config(string[] roots, string[] lightRoots, string[] driveRoots, bool full, bool includeSystem,
+            HashSet<string> exclusions, string signature)
         {
-            Roots = roots; Exclusions = exclusions; Signature = signature;
+            Roots = roots; LightRoots = lightRoots; DriveRoots = driveRoots; IsFullMode = full; IncludeSystem = includeSystem; Exclusions = exclusions; Signature = signature;
+            _fullRoots = new HashSet<string>(roots, StringComparer.OrdinalIgnoreCase);
         }
 
+        /// <summary>Raíces del usuario (archivos y carpetas, con watcher).</summary>
         public string[] Roots { get; }
+
+        /// <summary>Raíces livianas (solo carpetas, sin watcher). Solo en modo Liviano.</summary>
+        public string[] LightRoots { get; }
+
+        /// <summary>Unidades fijas completas (archivos y carpetas, sin watcher). Solo en modo Completo.</summary>
+        public string[] DriveRoots { get; }
+
+        public bool IsFullMode { get; }
+
+        /// <summary>Modo Completo con "Incluir carpetas del sistema": solo rigen las exclusiones de <see cref="AlwaysExcluded"/>.</summary>
+        public bool IncludeSystem { get; }
+
+        /// <summary>Carpetas excluidas en el primer nivel de una unidad (modo Completo).</summary>
+        public HashSet<string> TopLevelExclusions => IncludeSystem ? AlwaysExcluded : FixedSystemExclusions;
+
+        /// <summary>Tope de filas del índice según el modo.</summary>
+        public int MaxRows => IsFullMode ? MaxRowsFull : FileIndexer.MaxRows;
+
         public HashSet<string> Exclusions { get; }
+
+        /// <summary>Exclusiones del usuario para recorrer unidades (modo Completo); sin "incluir sistema" suma WindowsApps en cualquier nivel (vive en Archivos de programa).</summary>
+        public HashSet<string> DriveExclusions => _driveExclusions ??= IncludeSystem ? Exclusions : new HashSet<string>(Exclusions.Append("WindowsApps"), StringComparer.OrdinalIgnoreCase);
+        private HashSet<string>? _driveExclusions;
         public string Signature { get; }
 
-        public static Config From(FilesSettings s)
+        private static string? Normalize(string raw)
+        {
+            string full;
+            try { full = Path.GetFullPath(raw); }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+            if (Path.GetPathRoot(full) != full) full = full.TrimEnd('\\', '/');
+            return full;
+        }
+
+        public static Config From(FilesSettings s, Func<IReadOnlyList<string>>? lightProvider,
+            Func<IReadOnlyList<string>>? driveProvider)
         {
             var roots = new List<string>();
             foreach (var raw in s.ResolveIndexedFolders())
             {
-                string full;
-                try { full = Path.GetFullPath(raw); }
-                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { continue; }
-                if (Path.GetPathRoot(full) != full) full = full.TrimEnd('\\', '/');
+                if (Normalize(raw) is not { } full) continue;
                 if (roots.Contains(full, StringComparer.OrdinalIgnoreCase)) continue;
                 roots.Add(full);
             }
             // Raíces anidadas dentro de otra raíz son redundantes (y harían pelear a los sweeps).
             var distinct = roots.Where(r => !roots.Any(o => !ReferenceEquals(o, r) && IsUnder(r, o))).ToArray();
 
+            // Raíces secundarias (livianas en modo Liviano; unidades fijas en Completo): la del usuario gana. Una secundaria
+            // igual a una del usuario, adentro de una del usuario o adentro de otra secundaria se descarta; si una del usuario
+            // cae adentro de una secundaria, el recorrido no la recorre (la cubre su propio escaneo).
+            bool isFull = s.ResolveIndexMode() == IndexModes.Full;
+            bool includeSystem = isFull && s.IncludeSystemFolders;
+            var second = new List<string>();
+            foreach (var raw in (isFull ? (driveProvider ?? Files.LightRoots.FixedDrives) : (lightProvider ?? Files.LightRoots.Default))())
+            {
+                if (string.IsNullOrWhiteSpace(raw) || Normalize(raw) is not { } p) continue;
+                if (second.Contains(p, StringComparer.OrdinalIgnoreCase)) continue;
+                second.Add(p);
+            }
+            var secondDistinct = second
+                .Where(l => !distinct.Any(f => string.Equals(l, f, StringComparison.OrdinalIgnoreCase) || IsUnder(l, f))
+                            && !second.Any(o => !ReferenceEquals(o, l) && IsUnder(l, o)))
+                .ToArray();
+
             var excl = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in s.Exclusions)
                 if (!string.IsNullOrWhiteSpace(e)) excl.Add(e.Trim());
 
             string sig = string.Join('|', distinct.Order(StringComparer.OrdinalIgnoreCase)).ToLowerInvariant()
-                + "#" + string.Join('|', excl.Order(StringComparer.OrdinalIgnoreCase)).ToLowerInvariant();
-            return new Config(distinct, excl, sig);
+                + "#" + string.Join('|', excl.Order(StringComparer.OrdinalIgnoreCase)).ToLowerInvariant()
+                + (isFull ? (includeSystem ? "#full+sys:" : "#full:") : "#light" + LightDepth + ":") + string.Join('|', secondDistinct.Order(StringComparer.OrdinalIgnoreCase)).ToLowerInvariant();
+            return new Config(distinct, isFull ? [] : secondDistinct, isFull ? secondDistinct : [], isFull, includeSystem, excl, sig);
         }
 
         private static bool IsUnder(string path, string root) =>
@@ -832,7 +974,14 @@ public sealed class FileIndexer : IDisposable
             && path.StartsWith(root, StringComparison.OrdinalIgnoreCase)
             && (root[^1] == '\\' || path[root.Length] == '\\');
 
-        public bool ContainsRoot(string root) => Roots.Contains(root, StringComparer.OrdinalIgnoreCase);
+        public bool ContainsRoot(string root) =>
+            Roots.Contains(root, StringComparer.OrdinalIgnoreCase) || IsLight(root) || IsDrive(root);
+
+        public bool IsLight(string root) => LightRoots.Contains(root, StringComparer.OrdinalIgnoreCase);
+
+        public bool IsDrive(string root) => DriveRoots.Contains(root, StringComparer.OrdinalIgnoreCase);
+
+        public bool IsFullRoot(string path) => _fullRoots.Contains(path);
 
         public string? FindRoot(string path)
         {

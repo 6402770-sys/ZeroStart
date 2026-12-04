@@ -40,6 +40,37 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void IndexMode_DefaultsToLight_AlsoForOldSettingsAndUnknownValues()
+    {
+        new SettingsStore(FilePath).Load().Files.ResolveIndexMode().Should().Be("Light");
+
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ \"files\": { \"indexedFolders\": [\"C:/x\"], \"exclusions\": [\"bin\"] } }");
+        var old = new SettingsStore(FilePath).Load();
+        old.Files.ResolveIndexMode().Should().Be("Light");
+        old.Files.IndexedFolders.Should().Equal("C:/x");
+
+        File.WriteAllText(FilePath, "{ \"files\": { \"indexMode\": \"Full\" } }");
+        new SettingsStore(FilePath).Load().Files.ResolveIndexMode().Should().Be("Full");
+
+        File.WriteAllText(FilePath, "{ \"files\": { \"indexMode\": \"Todo\" } }");
+        new SettingsStore(FilePath).Load().Files.ResolveIndexMode().Should().Be("Light");
+    }
+
+    [Fact]
+    public void IncludeSystemFolders_DefaultsToFalse_AlsoForOldSettings()
+    {
+        new SettingsStore(FilePath).Load().Files.IncludeSystemFolders.Should().BeFalse();
+
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ \"files\": { \"indexMode\": \"Full\" } }");
+        new SettingsStore(FilePath).Load().Files.IncludeSystemFolders.Should().BeFalse();
+
+        File.WriteAllText(FilePath, "{ \"files\": { \"indexMode\": \"Full\", \"includeSystemFolders\": true } }");
+        new SettingsStore(FilePath).Load().Files.IncludeSystemFolders.Should().BeTrue();
+    }
+
+    [Fact]
     public void Utf8Bom_IsAccepted_NotQuarantined()
     {
         Directory.CreateDirectory(_dir);
