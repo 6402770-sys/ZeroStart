@@ -163,3 +163,8 @@ src/ZeroStart.App/Settings/LivePreview.xaml(.cs) — vista previa en vivo de la 
 src/ZeroStart.App/Settings/MiniWindow.xaml(.cs) — dibujo de ventana en miniatura (superficie con opacidad + barras) para los tiles de tema y fondo
 src/ZeroStart.App/Settings/DesktopBrush.cs — gradiente del "escritorio" simulado (acento oscurecido → aclarado), pincel compartido congelado
 src/ZeroStart.App/Settings/Pages/AppearancePage.xaml(.cs) — vista previa, tiles de Tema y Fondo (RadioButton con flechas propias), avisos de GPU/reinicio y Animaciones
+src/ZeroStart.Core/Commands/WindowsSettingsCatalog.cs — catálogo de ~85 páginas de Configuración de Windows 11 (id estable, título, ruta "Configuración › …", URI ms-settings:, glifo, alias); lo consume SystemCommandsProvider
+src/ZeroStart.Core/Commands/ISystemAnimations.cs — ISystemAnimations (Enabled, TryEnable): interruptor "Efectos de animación" de Windows
+src/ZeroStart.Platform/Accessibility/SystemAnimations.cs — ISystemAnimations con SystemParametersInfo (SPI_GET/SETCLIENTAREAANIMATION)
+src/ZeroStart.App/SystemAnimationState.cs — estado de animaciones de Windows para la UI (lo lee Motion; Changed); en Debug ZS_FAKE_NOANIM=1 simula apagadas sin tocar Windows
+tests/ZeroStart.Core.Tests/Commands/WindowsSettingsCatalogTests.cs — catálogo (ids únicos, URIs, alias) y ranking global (accesibilidad, efectos visuales, vpn…; apps no tapadas)

@@ -52,7 +52,7 @@ public sealed class SystemCommandsProviderTests
     [InlineData("configuracion", "Configuración")]
     [InlineData("wifi", "Wi-Fi")]
     [InlineData("task manager", "Administrador de tareas")]
-    [InlineData("windows update", "Actualizaciones")]
+    [InlineData("windows update", "Windows Update")]
     public async Task Matches_titles_and_aliases_ignoring_accents(string text, string expectedTitle)
     {
         var r = await Run(Global(text));
@@ -107,11 +107,11 @@ public sealed class SystemCommandsProviderTests
     public async Task Settings_uris_are_well_formed()
     {
         var all = await Run(Prefixed(""));
-        foreach (var r in all.Where(r => r.Subtitle == "Configuración de Windows"))
+        foreach (var r in all.Where(r => r.Subtitle?.StartsWith("Configuración") == true))
             await r.Actions[0].Execute(new ActionContext());
         _started.Should().NotBeEmpty();
         _started.Should().OnlyContain(p => p.UseShellExecute && p.FileName.StartsWith("ms-settings:"));
-        _started.Should().OnlyContain(p => System.Text.RegularExpressions.Regex.IsMatch(p.FileName, "^ms-settings:[a-z-]*$"));
+        _started.Should().OnlyContain(p => System.Text.RegularExpressions.Regex.IsMatch(p.FileName, "^ms-settings:[a-z0-9-]*$"));
         _started.Select(p => p.FileName).Should().Contain(["ms-settings:network-wifi", "ms-settings:display", "ms-settings:windowsupdate", "ms-settings:startupapps"]);
     }
 

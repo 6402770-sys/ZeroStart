@@ -28,7 +28,7 @@ public partial class AppearancePage : Page
             default: BackdropSolid.IsChecked = true; break;
         }
         AnimToggle.IsChecked = ctx.Current.General.Animations;
-        SystemAnimNote.Visibility = SystemParameters.ClientAreaAnimation ? Visibility.Collapsed : Visibility.Visible;
+        RefreshAnimWarning();
         RefreshInfo();
         _loading = false;
 
@@ -36,9 +36,17 @@ public partial class AppearancePage : Page
         Loaded += (_, _) =>
         {
             RefreshInfo();
+            RefreshAnimWarning();
+            SystemAnimationState.Changed -= RefreshAnimWarning; SystemAnimationState.Changed += RefreshAnimWarning;
+            SystemParameters.StaticPropertyChanged -= SystemParameterChanged; SystemParameters.StaticPropertyChanged += SystemParameterChanged;
             if (AppearanceService.Current is { } a) { a.Changed -= RefreshInfo; a.Changed += RefreshInfo; }
         };
-        Unloaded += (_, _) => { if (AppearanceService.Current is { } a) a.Changed -= RefreshInfo; };
+        Unloaded += (_, _) =>
+        {
+            if (AppearanceService.Current is { } a) a.Changed -= RefreshInfo;
+            SystemAnimationState.Changed -= RefreshAnimWarning;
+            SystemParameters.StaticPropertyChanged -= SystemParameterChanged;
+        };
     }
 
     /// <summary>
@@ -91,6 +99,32 @@ public partial class AppearancePage : Page
         bool restart = a?.RestartRequired ?? false;
         RestartHost.Visibility = restart ? Visibility.Visible : Visibility.Collapsed;
         if (!restart) RestartError.Visibility = Visibility.Collapsed;
+    }
+
+    private void SystemParameterChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SystemParameters.ClientAreaAnimation) or null or "") Dispatcher.BeginInvoke(RefreshAnimWarning);
+    }
+
+    /// <summary>Muestra el aviso grande solo si Windows tiene las animaciones apagadas; al volver a encenderse desaparece solo.</summary>
+    private void RefreshAnimWarning()
+    {
+        bool off = !SystemAnimationState.Enabled;
+        AnimWarning.Visibility = off ? Visibility.Visible : Visibility.Collapsed;
+        if (!off) AnimError.Visibility = Visibility.Collapsed;
+    }
+
+    private void EnableAnim_Click(object sender, RoutedEventArgs e)
+    {
+        bool ok = SystemAnimationState.Source.TryEnable();
+        RefreshAnimWarning();
+        if (!ok) AnimError.Visibility = Visibility.Visible;
+    }
+
+    private void OpenVisualEffects_Click(object sender, RoutedEventArgs e)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:easeofaccess-visualeffects") { UseShellExecute = true })?.Dispose(); }
+        catch { AnimError.Visibility = Visibility.Visible; }
     }
 
     private void Restart_Click(object sender, RoutedEventArgs e)

@@ -129,3 +129,4 @@ GetGUIThreadInfo
 GUITHREADINFO
 
 GetDpiForSystem
+SystemParametersInfo

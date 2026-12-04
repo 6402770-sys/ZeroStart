@@ -153,6 +153,7 @@ public partial class App : Application
         else
 #endif
         sc.AddSingleton<IPowerCommands, PowerCommands>();
+        sc.AddSingleton<ZeroStart.Core.Commands.ISystemAnimations>(_ => SystemAnimationState.Source);
         sc.AddSingleton<IAppCatalog>(_ => new AppCatalog());
         sc.AddSingleton<IIconSource>(_ => new IconService());
         sc.AddSingleton<IAppLauncher, AppLauncher>();

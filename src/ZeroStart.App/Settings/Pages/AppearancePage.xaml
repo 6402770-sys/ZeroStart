@@ -26,6 +26,32 @@
     <StackPanel MaxWidth="900" Margin="24,20,24,24">
         <s:PageHeader Title="Apariencia" Subtitle="Tema, fondo y animaciones." Glyph="&#xE790;" />
 
+        <!-- Aviso: animaciones de Windows apagadas (arriba de la vista previa) -->
+        <Border x:Name="AnimWarning" Visibility="Collapsed" Margin="0,0,0,16" Padding="16,14" CornerRadius="6" BorderThickness="1"
+                Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ui:FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE7BA;" FontSize="20" Margin="0,2,14,0" VerticalAlignment="Top"
+                             Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="Las animaciones de Windows están desactivadas" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Style="{StaticResource Secondary}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="ZeroStart no anima mientras estén apagadas en Windows (Accesibilidad › Efectos visuales)." />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Appearance="Primary" Content="Activar animaciones" Click="EnableAnim_Click" />
+                        <ui:Button Content="Abrir efectos visuales" Margin="8,0,0,0" Click="OpenVisualEffects_Click" />
+                    </StackPanel>
+                    <TextBlock x:Name="AnimError" Style="{StaticResource ErrorText}" Margin="0,8,0,0" Visibility="Collapsed"
+                               Text="No se pudo cambiar. Activalas desde Efectos visuales." />
+                </StackPanel>
+            </Grid>
+        </Border>
+
         <!-- Vista previa en vivo -->
         <s:LivePreview />
 
@@ -114,7 +140,5 @@
         <s:SettingCard Margin="0,20,0,4" Title="Animaciones" Description="Apertura, aparición de elementos y transiciones.">
             <ui:ToggleSwitch x:Name="AnimToggle" AutomationProperties.Name="Animaciones" Checked="Anim_Changed" Unchecked="Anim_Changed" />
         </s:SettingCard>
-        <TextBlock x:Name="SystemAnimNote" Style="{StaticResource Secondary}" FontSize="11" Margin="4,4,0,0" Visibility="Collapsed"
-                   Text="Windows tiene las animaciones desactivadas, así que ZeroStart tampoco anima." />
     </StackPanel>
 </Page>

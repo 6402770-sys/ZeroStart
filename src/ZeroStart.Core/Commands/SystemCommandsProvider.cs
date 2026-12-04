@@ -60,8 +60,8 @@ public sealed class SystemCommandsProvider : ISearchProvider
         return Task.CompletedTask;
     }
 
-    private Command Settings(string id, string title, string page, string glyph, params string[] aliases) =>
-        new(id, title, "Configuración de Windows", glyph, aliases, "Abrir", () => Open("ms-settings:" + page));
+    private Command Settings(WindowsSetting s) =>
+        new(s.Id, s.Title, s.Subtitle, s.Glyph, s.Aliases, "Abrir", () => Open(s.Uri));
 
     private Command[] Build() =>
     [
@@ -73,25 +73,7 @@ public sealed class SystemCommandsProvider : ISearchProvider
         new("shutdown", "Apagar", "Apagar el equipo", "\uE7E8", ["shutdown", "shut down", "power off", "poweroff"], "Apagar", () => Task.Run(_power.Shutdown), Destructive: true),
         new("recyclebin", "Vaciar papelera", "Eliminar todo el contenido de la papelera", "\uE74D", ["empty recycle bin", "recycle bin", "trash", "papelera de reciclaje"], "Vaciar", () => Task.Run(_power.EmptyRecycleBin), Destructive: true),
 
-        Settings("settings", "Configuración", "", "\uE713", "settings", "ajustes", "preferences"),
-        Settings("wifi", "Wi-Fi", "network-wifi", "\uE701", "wifi", "wireless", "red", "network", "internet"),
-        Settings("bluetooth", "Bluetooth", "bluetooth", "\uE702", "dispositivos", "devices"),
-        Settings("display", "Pantalla", "display", "\uE7F4", "display", "screen", "monitor", "resolucion", "brillo"),
-        Settings("sound", "Sonido", "sound", "\uE767", "sound", "audio", "volumen", "volume"),
-        Settings("personalization", "Fondo de pantalla", "personalization-background", "\uE771", "personalizacion", "personalization", "wallpaper", "background", "fondo"),
-        Settings("apps", "Aplicaciones", "appsfeatures", "\uE71D", "apps", "installed apps", "programs", "desinstalar", "uninstall"),
-        Settings("startupapps", "Aplicaciones de inicio", "startupapps", "\uE7B5", "startup apps", "startup", "autostart"),
-        Settings("update", "Actualizaciones", "windowsupdate", "\uE895", "windows update", "update", "actualizar"),
-        Settings("power", "Energía y batería", "powersleep", "\uE83F", "power", "battery", "bateria", "energia", "batterysaver"),
-        Settings("storage", "Almacenamiento", "storagesense", "\uE8B7", "storage", "disk space", "disco"),
-        Settings("privacy", "Privacidad", "privacy", "\uEA18", "privacy", "privacidad y seguridad"),
-        Settings("mouse", "Mouse", "mousetouchpad", "\uE962", "touchpad", "raton", "cursor"),
-        Settings("keyboard", "Teclado", "typing", "\uE765", "keyboard", "typing", "escritura"),
-        Settings("datetime", "Fecha y hora", "dateandtime", "\uE121", "date and time", "clock", "time", "date", "reloj", "zona horaria"),
-        Settings("language", "Idioma", "regionlanguage", "\uE774", "language", "region", "idioma y region"),
-        Settings("notifications", "Notificaciones", "notifications", "\uEA8F", "notifications", "alerts", "avisos"),
-        Settings("darkmode", "Modo oscuro", "colors", "\uE790", "dark mode", "light mode", "theme", "colores", "colors", "tema"),
-        Settings("project", "Proyectar", "project", "\uEC15", "project", "cast", "second screen", "segunda pantalla"),
+        .. WindowsSettingsCatalog.All.Select(Settings),
 
         new("taskmgr", "Administrador de tareas", "Ver y finalizar procesos", "\uE9D9", ["task manager", "taskmgr", "processes", "procesos"], "Abrir", () => Open("taskmgr.exe")),
         new("control", "Panel de control", "Panel de control clásico", "\uE713", ["control panel", "control"], "Abrir", () => Open("control.exe")),

@@ -6,7 +6,7 @@ namespace ZeroStart.App.Visuals;
 
 /// <summary>
 /// Única puerta de las animaciones de la interfaz. Si el setting Animations está apagado o Windows desactivó las animaciones
-/// (<see cref="SystemParameters.ClientAreaAnimation"/>), no anima: aplica el valor final al instante y no crea ningún
+/// (<see cref="SystemAnimationState"/>), no anima: aplica el valor final al instante y no crea ningún
 /// objeto de animación. Sin Storyboards (todo con BeginAnimation) y nada corre en reposo: cada animación es finita y solo se
 /// dispara con la ventana visible.
 /// </summary>
@@ -15,7 +15,7 @@ public static class Motion
     /// <summary>Setting General.Animations (lo fija <see cref="AppearanceService"/>).</summary>
     public static bool Enabled { get; set; } = true;
 
-    public static bool ShouldAnimate => Enabled && SystemParameters.ClientAreaAnimation;
+    public static bool ShouldAnimate => Enabled && SystemAnimationState.Enabled;
 
     public static readonly IEasingFunction EaseOut = Frozen(new CubicEase { EasingMode = EasingMode.EaseOut });
     /// <summary>"Rebote" sutil.</summary>
