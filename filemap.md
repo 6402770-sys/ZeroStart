@@ -186,3 +186,11 @@ src/ZeroStart.Core/Files/ExplorePath.cs — parseo puro del texto como ruta a ex
 src/ZeroStart.Core/Files/FolderListing.cs — enumeración de una carpeta (sin ocultos/sistema, tope 5.000), orden natural, filtro fuzzy, encabezado, subtítulo y mensajes de error
 tests/ZeroStart.Core.Tests/Files/ExploreTests.cs — tests de ExplorePath y FolderListing
 tests/ZeroStart.Core.Tests/Apps/AppActionsTests.cs — acciones de apps (Win32 vs Store): Copiar ruta, Crear acceso directo, Propiedades, Mostrar más opciones
+src/ZeroStart.Core/Input/ElevatedHookProtocol.cs — F7: protocolo del ayudante elevado de la tecla Win (pipe por sesión, hello/go/tap), rutas de instalación en Archivos de programa, IsInstalledExe y XML de la tarea programada (bajo demanda, HighestAvailable)
+tests/ZeroStart.Core.Tests/Input/ElevatedHookProtocolTests.cs — tests del protocolo (líneas inválidas, versión, rutas) y del XML de la tarea
+src/ZeroStart.App/Program.cs — punto de entrada (StartupObject): modos --elevated-hook / --install-elevated-hook / --uninstall-elevated-hook sin cargar WPF; el camino normal está en RunWpf (NoInlining)
+src/ZeroStart.Platform/Input/ElevationInfo.cs — IsElevated y IsLimitedAdministrator (token de UAC, CsWin32)
+src/ZeroStart.Platform/Input/ElevatedHookInstaller.cs — instalar/desinstalar el ayudante: Request*Async (runas, desde Medium), IsInstalled/StartHelper (schtasks) y InstallFromElevated/UninstallFromElevated (copia en %ProgramFiles%\ZeroStart\ElevatedHook + tarea \ZeroStart\ElevatedHook)
+src/ZeroStart.Platform/Input/ElevatedHookHost.cs — el ayudante (proceso elevado): conecta al pipe, hello/go, instala solo el hook de Win y manda "tap" (con AllowSetForegroundWindow); sale cuando ZeroStart cierra el pipe
+src/ZeroStart.Platform/Input/ElevatedHookConnection.cs — servidor del pipe del lado de ZeroStart (async, una instancia): valida hello, responde go, entrega los taps y avisa conectado/desconectado
+src/ZeroStart.App/ElevatedHookService.cs — política: conecta si ElevatedHook && WinKeyEnabled && CanUse, arranca el ayudante (schtasks /Run), apaga el hook propio de Win mientras está conectado y reintenta una vez por sesión

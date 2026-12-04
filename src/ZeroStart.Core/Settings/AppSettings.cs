@@ -39,6 +39,9 @@ public sealed record ShortcutSettings
 public sealed record GeneralSettings
 {
     public bool WinKeyEnabled { get; set; } = true;
+
+    /// <summary>Ayudante elevado instalado en Archivos de programa que escucha la tecla Windows también sobre apps de administrador (ver ElevatedHookProtocol). Solo tiene efecto con WinKeyEnabled.</summary>
+    public bool ElevatedHook { get; set; }
     public string AlternateHotkey { get; set; } = "Alt+Space";
     public bool LaunchAtStartup { get; set; } = true;
 

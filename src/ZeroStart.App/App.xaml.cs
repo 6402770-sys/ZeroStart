@@ -44,6 +44,7 @@ public partial class App : Application
     private GlobalHotkeyService? _hotkeys;
     private ClipboardListener? _clipboardListener;
     private SnippetExpander? _snippetExpander;
+    private ElevatedHookService? _elevatedHook;
     private bool _startedWithHardware;
     private string _alternateHotkey = "";
 
@@ -86,6 +87,7 @@ public partial class App : Application
         sc.AddSingleton<IconImageCache>();
         sc.AddSingleton(sp => new AppearanceService(sp.GetRequiredService<SettingsStore>().Current.General, _startedWithHardware, Dispatcher));
         sc.AddSingleton<AppRestart>();
+        sc.AddSingleton(sp => new ElevatedHookService(sp.GetRequiredService<SettingsStore>(), Dispatcher));
         sc.AddSingleton<LauncherViewModel>();
         AddServices(sc);
         sc.AddSingleton<LauncherWindow>();
@@ -239,6 +241,11 @@ public partial class App : Application
         _keyboardHook = new KeyboardHook(_hookThread, new WinTapStateMachine { Enabled = general.WinKeyEnabled }, winTap);
         _keyboardHook.Start();
 
+        // Ayudante elevado de la tecla Windows (opcional): dueño de KeyboardHook.WinKeyEnabled (lo apaga mientras está conectado).
+        // Arranca su servidor de pipe y el ayudante en segundo plano solo si el setting y la tecla Win están activos.
+        _elevatedHook = _services!.GetRequiredService<ElevatedHookService>();
+        _elevatedHook.Attach(_keyboardHook, toggle);
+
         _hotkeys = new GlobalHotkeyService(_hookThread);
         _services!.GetRequiredService<SettingsService>().Hotkeys = _hotkeys;
         _alternateHotkey = general.AlternateHotkey;
@@ -249,10 +256,9 @@ public partial class App : Application
         winHotkeys.Apply(settings.Current.Windows);
         settings.Changed += s => winHotkeys.Apply(s.Windows);
 
-        // General: tecla Win y atajo alternativo en caliente; tema (la ventana de configuración los edita).
+        // General: atajo alternativo en caliente (la tecla Win la maneja ElevatedHookService).
         settings.Changed += s =>
         {
-            _keyboardHook!.WinKeyEnabled = s.General.WinKeyEnabled;
             if (s.General.AlternateHotkey != _alternateHotkey)
             {
                 _alternateHotkey = s.General.AlternateHotkey;
@@ -345,6 +351,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _elevatedHook?.Dispose(); // primero: cierra el pipe y el ayudante sale
         _cts?.Cancel();
         StopInput();
         WriteKeyLog();

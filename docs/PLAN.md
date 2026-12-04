@@ -141,3 +141,20 @@ Arreglos chicos (orquestador): texto negro en "Navegación (fija)" de Atajos e �
 
 ### [x] F6 · Idiomas español e inglés (2026-12-04)
 Cada texto visible lleva las dos versiones juntas: `L.T("es", "en")` (`Core/Localization/L.cs`) y `{l:T 'es', 'en'}` en XAML (`App/Loc.cs`); sin .resx ni ensamblados satélite (cero RAM extra). Configuración → General → Idioma: "Igual que Windows" (default; español si la UI de Windows es español, si no inglés), Español o English; cambiar pide reiniciar ("Reiniciar ahora"). `L.Set` corre tras `SettingsStore.Load()` y antes de `BackendLoader`. Los catálogos usan `LangCache`. Comandos y páginas de Configuración de Windows se encuentran en los dos idiomas siempre. Las categorías por defecto se guardan en español y se muestran con `Categories.DisplayName`. Prueba en vivo en inglés (oscuro y claro, todas las páginas al tamaño mínimo, onboarding) y regresión en español: sin recortes.
+
+### [x] F7 · Tecla Windows sobre apps de administrador (2026-12-04, v1.0.1)
+Bug del usuario: con una app elevada en primer plano (AmericasLauncher, integridad High) Win abría el Inicio de Windows porque UIPI no le pasa las teclas al hook WH_KEYBOARD_LL de ZeroStart (Medium). Solución elegida por el usuario: ayudante elevado opcional (Configuración → General → "También sobre apps de administrador"). Es el mismo exe en modo `--elevated-hook` (`App/Program.cs`, sin WPF), copiado a `%ProgramFiles%\ZeroStart\ElevatedHook` y lanzado con la tarea `\ZeroStart\ElevatedHook` (bajo demanda, HighestAvailable; `schtasks /Run` desde Medium no pide UAC). Se comunica por el pipe `ZeroStart.ElevatedHook.<sesión>` con hello/go/tap. Mientras está conectado, el hook propio de Win se apaga para que no se dispare dos veces. El ayudante sale cuando ZeroStart cierra el pipe.
+Seguridad:
+- Publish con `IncludeNativeLibrariesForSelfExtract=false`: las DLL nativas van sueltas junto al exe, porque la caché de extracción en %TEMP% es escribible por el usuario y un proceso elevado cargaría de ahí una DLL plantada. Por eso la release pasa a ser un zip.
+- El instalador copia el exe más una lista cerrada de 6 DLL nativas.
+- El XML de la tarea se escribe dentro de la carpeta protegida y schtasks se llama por ruta absoluta.
+- El ayudante solo corre si está elevado y desde la ruta instalada.
+- El ayudante valida que el dueño del pipe es su usuario. No usa `CurrentUserOnly`: con un token elevado .NET lo compara contra el grupo Administradores y rechazaba el pipe, y eso fue el bug de la primera prueba en vivo (salida 3).
+- Suplantación limitada a `Identification`.
+- `StartupHookSupport=false`.
+
+Riesgo residual documentado en el README: malware que ya corra con el usuario podría usar la tarea para elevarse sin UAC (por ejemplo, con variables de entorno de perfilador de HKCU\Environment).
+
+El ayudante ocupa ~21 MB privados y ~14 MB de working set tras recortarse una vez.
+
+Prueba en vivo del usuario: instalar (UAC), Win sobre AmericasLauncher y sobre ventanas normales sin doble disparo, desinstalar (tarea y carpeta borradas) y reinstalar. Una falla aislada justo al activar, probablemente porque el ayudante todavía arrancaba; después de 2 minutos de reposo, ninguna falla. Al cerrar ZeroStart el ayudante sale y al reabrirlo arranca sin UAC.

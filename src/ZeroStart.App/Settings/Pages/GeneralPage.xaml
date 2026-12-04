@@ -19,6 +19,11 @@
             <s:SettingCard Title="{l:T 'Abrir con la tecla Windows', 'Open with the Windows key'}" Description="{l:T 'Tocá la tecla Windows para abrir ZeroStart en lugar del menú Inicio.', 'Tap the Windows key to open ZeroStart instead of the Start menu.'}">
                 <ui:ToggleSwitch x:Name="WinKey" Checked="WinKey_Changed" Unchecked="WinKey_Changed" />
             </s:SettingCard>
+            <s:SettingCard x:Name="ElevatedCard" Title="{l:T 'También sobre apps de administrador', 'Also over administrator apps'}" Description="{l:T 'Para que la tecla Windows abra ZeroStart aunque una app de administrador esté en primer plano. Instala un ayudante en Archivos de programa que solo escucha la tecla Windows; pide permiso una vez.', 'So the Windows key opens ZeroStart even when an administrator app is in front. Installs a helper in Program Files that only listens for the Windows key; asks for permission once.'}">
+                <ui:ToggleSwitch x:Name="ElevatedKey" Checked="Elevated_Changed" Unchecked="Elevated_Changed" />
+            </s:SettingCard>
+            <TextBlock x:Name="ElevatedState" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+            <TextBlock x:Name="ElevatedError" Style="{StaticResource ErrorText}" Margin="0,6,0,0" Visibility="Collapsed" />
             <s:SettingCard Title="{l:T 'Atajo alternativo', 'Alternative shortcut'}" Description="{l:T 'Abre ZeroStart desde cualquier aplicación.', 'Opens ZeroStart from any application.'}">
                 <s:HotkeyBox x:Name="AltKey" HotkeyCommitted="AltKey_Committed" Validating="AltKey_Validating" />
             </s:SettingCard>

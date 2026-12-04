@@ -9,13 +9,17 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>true</TieredPGO>
     <ApplicationIcon>Assets/zerostart.ico</ApplicationIcon>
+    <StartupObject>ZeroStart.App.Program</StartupObject>
+    <!-- Sin DOTNET_STARTUP_HOOKS: el ayudante elevado hereda el entorno del usuario (HKCU\Environment) y no debe cargar código de ahí. -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(PublishReadyToRun)' == 'true' Or '$(_IsPublishing)' == 'true'">
     <PublishReadyToRun>true</PublishReadyToRun>
-    <!-- Un solo exe: las DLL nativas (WPF, SQLite) van dentro y se extraen una vez. Sin compresión: comprimir
-         obliga a descomprimir los ensamblados en memoria y sube la RAM. -->
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Exe único para los ensamblados administrados; las DLL nativas (WPF, SQLite) quedan sueltas junto al exe y NO se
+         extraen: la caché de extracción en %TEMP% es escribible por el usuario y el ayudante elevado cargaría de ahí una DLL
+         plantada. Sin compresión: comprimir obliga a descomprimir los ensamblados en memoria y sube la RAM. -->
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
   </PropertyGroup>
 
