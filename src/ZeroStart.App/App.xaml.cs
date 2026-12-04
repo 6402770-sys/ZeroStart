@@ -69,8 +69,16 @@ public partial class App : Application
 
         AppPaths.EnsureCreated();
 
+        // Mantenimiento de zerostart.db (quitar las tablas de archivos de antes de F4c, quick_check, rescate si está
+        // corrupta) en el pool, ya. Database.Open() espera esa barrera: nadie abre conexiones mientras se migra o se
+        // reemplaza el archivo. Con la base sana y migrada cuesta milisegundos; la primera vez tras F4c, un par de segundos
+        // en segundo plano (nunca en el hilo UI, que no abre la base).
+        var userDb = new Database();
+        userDb.SetReadyGate(Task.Run(() => UserDatabaseMaintenance.Run(AppPaths.DatabaseFile, StorageLog.Write)));
+
         var sc = new ServiceCollection();
-        sc.AddSingleton<Database>();
+        sc.AddSingleton(_ => userDb); // con fábrica: el contenedor lo dispone al salir (cierra la conexión ociosa)
+        sc.AddSingleton(_ => new FilesDatabase(AppPaths.FilesDatabaseFile, StorageLog.Write));
         sc.AddSingleton<SettingsStore>();
         sc.AddSingleton(sp => new ShortcutMap(sp.GetRequiredService<SettingsStore>()));
         sc.AddSingleton<BackendLoader>();
@@ -148,14 +156,14 @@ public partial class App : Application
         sc.AddSingleton<IAppCatalog>(_ => new AppCatalog());
         sc.AddSingleton<IIconSource>(_ => new IconService());
         sc.AddSingleton<IAppLauncher, AppLauncher>();
-        sc.AddSingleton(sp => new FileIndexer(sp.GetRequiredService<Database>(),
+        sc.AddSingleton(sp => new FileIndexer(sp.GetRequiredService<FilesDatabase>(),
             sp.GetRequiredService<SettingsStore>().Current.Files));
 
         sc.AddSingleton<ISearchProvider>(sp => new AppsProvider(sp.GetRequiredService<IAppCatalog>(),
             sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<SettingsStore>(),
             sp.GetRequiredService<ISettingsLauncher>(), sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new CalculatorProvider(sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>()));
-        sc.AddSingleton<ISearchProvider>(sp => new FilesProvider(sp.GetRequiredService<Database>(),
+        sc.AddSingleton<ISearchProvider>(sp => new FilesProvider(sp.GetRequiredService<FilesDatabase>(),
             sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new ClipboardProvider(sp.GetRequiredService<ClipboardStore>(),
             sp.GetRequiredService<IPasteService>(), null, sp.GetRequiredService<ShortcutMap>()));

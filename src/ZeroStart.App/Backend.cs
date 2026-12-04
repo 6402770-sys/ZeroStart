@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using ZeroStart.Core.Files;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Storage;
@@ -14,6 +15,13 @@ public sealed class BackendLoader
 
     public BackendLoader(IServiceProvider sp)
     {
+        // La conexión ociosa del índice (ver Database.HoldOpen) va aparte: no demora el motor ni espera el mantenimiento
+        // de zerostart.db. Si files.db está corrupta, HoldOpen lo informa y el indexador la recrea.
+        _ = Task.Run(() =>
+        {
+            try { sp.GetRequiredService<FilesDatabase>().HoldOpen(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Files HoldOpen: " + ex); }
+        });
         Ready = Task.Run(() =>
         {
             sp.GetRequiredService<Database>().HoldOpen();

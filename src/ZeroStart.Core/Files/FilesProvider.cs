@@ -28,15 +28,15 @@ public sealed class FilesProvider : ISearchProvider
     private const int MinTrigramLength = 3;
     private readonly ShortcutMap _map;
 
-    private readonly Database _db;
+    private readonly FilesDatabase _db;
     private readonly IClipboardWriter _clipboard;
     private readonly Action<ProcessStartInfo> _start;
     private readonly string _profile;
 
-    /// <param name="db">Base con la migración de archivos.</param>
+    /// <param name="db">files.db, el índice descartable.</param>
     /// <param name="clipboard">Destino de "Copiar ruta".</param>
     /// <param name="startProcess">Lanza procesos (acciones). Null = Process.Start; inyectable para tests.</param>
-    public FilesProvider(Database db, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null, ShortcutMap? map = null)
+    public FilesProvider(FilesDatabase db, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null, ShortcutMap? map = null)
     {
         _db = db;
         _map = map ?? ShortcutMap.Default;
@@ -73,6 +73,17 @@ public sealed class FilesProvider : ISearchProvider
 
     /// <summary>Consulta síncrona (la usan QueryAsync y las mediciones).</summary>
     internal IReadOnlyList<SearchResult> Search(Query q, CancellationToken ct)
+    {
+        try { return SearchCore(q, ct); }
+        catch (IndexUnavailableException) { return []; } // recuperación en curso o índice desactivado: cero archivos
+        catch (SqliteException ex) when (Database.IsCorruption(ex))
+        {
+            _db.ReportCorruption(ex); // el indexador borra y recrea files.db; mientras tanto no hay archivos
+            return [];
+        }
+    }
+
+    private IReadOnlyList<SearchResult> SearchCore(Query q, CancellationToken ct)
     {
         string[] tokens = q.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Length == 0) return [];

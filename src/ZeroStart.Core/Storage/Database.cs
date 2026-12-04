@@ -33,12 +33,37 @@ public sealed class Database : IDisposable
     public string Path { get; }
 
     /// <summary>
+    /// true si es una corrupción del archivo (SQLITE_CORRUPT 11 o SQLITE_NOTADB 26, también sus códigos extendidos,
+    /// p. ej. CORRUPT_VTAB de FTS5).
+    /// </summary>
+    public static bool IsCorruption(Exception ex) =>
+        ex is SqliteException { SqliteErrorCode: var code } && ((code & 0xFF) is 11 or 26);
+
+    /// <summary>
+    /// Hasta que <paramref name="ready"/> termine, <see cref="Open"/> y <see cref="HoldOpen"/> esperan: es la barrera
+    /// del mantenimiento de arranque (<see cref="UserDatabaseMaintenance"/>), que puede migrar, rescatar y reemplazar
+    /// el archivo y por eso no admite otras conexiones. No debe fallar nunca (el mantenimiento atrapa todo); si falla,
+    /// se sigue con lo que haya. Una vez completa, el costo es una comparación.
+    /// </summary>
+    public void SetReadyGate(Task ready) => _ready = ready;
+
+    private volatile Task? _ready;
+
+    private void WaitReady()
+    {
+        var t = _ready;
+        if (t is null || t.IsCompleted) return;
+        try { t.Wait(); } catch { /* ya registrado por quien lo corrió */ }
+    }
+
+    /// <summary>
     /// Mantiene una conexión ociosa abierta (sin trabajo): con WAL, abrir/cerrar la única conexión activa fuerza el
     /// recovery del índice WAL y el checkpoint al cerrar, y dos providers que abren a la vez en cada tecla se pisan
     /// (espera de ~150 ms por el backoff de SQLite). La app la llama una vez; los tests no.
     /// </summary>
     public void HoldOpen()
     {
+        WaitReady();
         lock (_gate)
         {
             if (_anchor is not null) return;
@@ -59,6 +84,7 @@ public sealed class Database : IDisposable
     /// <summary>Abre una conexión nueva con los PRAGMAs aplicados. El llamador la dispone.</summary>
     public SqliteConnection Open()
     {
+        WaitReady();
         if (!_migrated) Migrate();
         return OpenRaw();
     }

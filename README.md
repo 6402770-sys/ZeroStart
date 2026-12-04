@@ -54,7 +54,7 @@ Desde el ícono de la bandeja (Configuración) o el engranaje del launcher: Gene
 
 ## Datos y privacidad
 
-Todo se guarda en `%LOCALAPPDATA%\ZeroStart`: `settings.json`, la base `zerostart.db` (frecencia, índice de archivos, portapapeles), la caché de íconos y las imágenes del portapapeles.
+Todo se guarda en `%LOCALAPPDATA%\ZeroStart`: `settings.json`, la base `zerostart.db` (frecencia y portapapeles; si se corrompe se rescata sola y la dañada queda como `zerostart.corrupt-*.db`), el índice de archivos `files.db` (descartable: si se corrompe se borra y se reindexa), `storage.log` (eventos de esas recuperaciones), la caché de íconos y las imágenes del portapapeles.
 
 - Todo es local: ZeroStart no tiene telemetría ni cuentas y no envía nada por la red. Lo único que sale de tu equipo es lo que vos abrís explícitamente (por ejemplo, una búsqueda web en tu navegador).
 - El historial del portapapeles y los snippets nunca salen de la máquina. La retención es configurable (500 entradas o 30 días por defecto).

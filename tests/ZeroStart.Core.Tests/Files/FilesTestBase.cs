@@ -12,13 +12,13 @@ public abstract class FilesTestBase : IDisposable
     protected string Tmp { get; } = Path.Combine(Path.GetTempPath(), "zs-files-" + Guid.NewGuid().ToString("N"));
     protected string Root => Path.Combine(Tmp, "root");
     protected string DbPath => Path.Combine(Tmp, "db", "test.db");
-    protected Database Db { get; }
+    protected FilesDatabase Db { get; }
     private readonly List<IDisposable> _disposables = [];
 
     protected FilesTestBase()
     {
         Directory.CreateDirectory(Root);
-        Db = new Database(DbPath);
+        Db = new FilesDatabase(DbPath);
     }
 
     protected T Track<T>(T d) where T : IDisposable { _disposables.Add(d); return d; }
@@ -26,6 +26,7 @@ public abstract class FilesTestBase : IDisposable
     public void Dispose()
     {
         foreach (var d in _disposables) d.Dispose();
+        Db.Dispose();
         SqliteConnection.ClearAllPools();
         for (int i = 0; i < 5; i++)
         {

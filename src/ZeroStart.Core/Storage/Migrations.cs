@@ -5,6 +5,20 @@ public sealed record Migration(int Version, string Sql);
 /// <summary>Migraciones de esquema en orden de versión. Las tareas posteriores agregan entradas al final.</summary>
 public static class Migrations
 {
+    /// <summary>
+    /// Tablas de archivos que vivían en zerostart.db hasta F4c (migración 4). Es también el SQL del mantenimiento:
+    /// <see cref="UserDatabaseMaintenance"/> lo aplica en segundo plano y después hace VACUUM.
+    /// </summary>
+    public const string DropFilesTablesSql = """
+        DROP TRIGGER IF EXISTS files_ai;
+        DROP TRIGGER IF EXISTS files_ad;
+        DROP TRIGGER IF EXISTS files_au;
+        DROP TABLE IF EXISTS files_fts;
+        DROP TABLE IF EXISTS files;
+        DELETE FROM meta WHERE key IN ('gen', 'last_full_scan', 'signature');
+        """;
+
+    /// <summary>Migraciones de zerostart.db (datos del usuario: launches, clipboard).</summary>
     public static IReadOnlyList<Migration> All { get; } =
     [
         new(1, """
@@ -68,6 +82,49 @@ public static class Migrations
                 pinned      INTEGER NOT NULL DEFAULT 0
             );
             CREATE INDEX idx_clipboard_order ON clipboard(pinned DESC, last_used DESC);
+            """),
+
+        // F4c: el índice de archivos pasa a su propia base descartable (files.db, ver Files). Las tablas de la 2 se
+        // quitan de zerostart.db. En una base nueva se crean y se borran al instante; en la real, el mantenimiento de
+        // arranque ya la aplicó en segundo plano (con VACUUM) antes de que nadie abra conexiones.
+        new(4, DropFilesTablesSql),
+    ];
+
+    /// <summary>Migraciones de files.db (índice de archivos, descartable).</summary>
+    public static IReadOnlyList<Migration> Files { get; } =
+    [
+        // Mismo esquema que la migración 2 de zerostart.db: files + files_fts (FTS5 external content, trigram sin
+        // diacríticos, requiere SQLite >= 3.45) con triggers, y meta = pares clave/valor del indexador (último
+        // escaneo, firma, modo, generación). El UPDATE solo toca el FTS si cambia el nombre.
+        new(1, """
+            CREATE TABLE files (
+                id     INTEGER PRIMARY KEY,
+                path   TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                name   TEXT NOT NULL,
+                dir    TEXT NOT NULL,
+                is_dir INTEGER NOT NULL,
+                size   INTEGER,
+                mtime  INTEGER,
+                root   TEXT NOT NULL,
+                gen    INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX idx_files_root ON files(root, gen);
+            CREATE VIRTUAL TABLE files_fts USING fts5(
+                name, content='files', content_rowid='id', tokenize='trigram remove_diacritics 1');
+            CREATE TRIGGER files_ai AFTER INSERT ON files BEGIN
+                INSERT INTO files_fts(rowid, name) VALUES (new.id, new.name);
+            END;
+            CREATE TRIGGER files_ad AFTER DELETE ON files BEGIN
+                INSERT INTO files_fts(files_fts, rowid, name) VALUES ('delete', old.id, old.name);
+            END;
+            CREATE TRIGGER files_au AFTER UPDATE ON files WHEN old.name IS NOT new.name BEGIN
+                INSERT INTO files_fts(files_fts, rowid, name) VALUES ('delete', old.id, old.name);
+                INSERT INTO files_fts(rowid, name) VALUES (new.id, new.name);
+            END;
+            CREATE TABLE meta (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
             """),
     ];
 }

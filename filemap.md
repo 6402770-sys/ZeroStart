@@ -35,10 +35,15 @@ src/ZeroStart.Core/Search/Query.cs — Query.Parse, SearchPrefixes (>, /, =, "cb
 src/ZeroStart.Core/Search/FuzzyMatcher.cs — PreparedText (normalizado una vez) + Score sin allocations
 src/ZeroStart.Core/Search/FrecencyStore.cs — frecencia (suma con decaimiento de 7 días) en memoria + SQLite
 src/ZeroStart.Core/Search/SearchEngine.cs — providers en paralelo, ranking, merge por secciones, mejor coincidencia
-src/ZeroStart.Core/Storage/Database.cs — conexiones SQLite (pragmas de bajo consumo) y migraciones al abrir
-src/ZeroStart.Core/Storage/Migrations.cs — lista versionada de migraciones: agregar al final, nunca editar las existentes
+src/ZeroStart.Core/Storage/Database.cs — conexiones SQLite (pragmas de bajo consumo), migraciones al abrir, IsCorruption (CORRUPT 11 / NOTADB 26) y barrera SetReadyGate que hace esperar a Open/HoldOpen
+src/ZeroStart.Core/Storage/Migrations.cs — migraciones versionadas (agregar al final, nunca editar): All = zerostart.db (launches, clipboard; la 4 quita las tablas de archivos), Files = files.db
 src/ZeroStart.Core/Settings/ — AppSettings (árbol de defaults), SettingsStore (JSON atómico, Changed), JSON source-gen
 src/ZeroStart.Core/Files/FileIndexer.cs — indexador SQLite+FTS5: carpetas del usuario (con watcher) + modo Liviano (raíces livianas: solo carpetas, 4 niveles) o Completo (unidades fijas enteras, opción "incluir sistema"); sin watcher fuera de las carpetas del usuario
+src/ZeroStart.Core/Files/FilesDatabase.cs — files.db (índice descartable): conexiones con conteo, ReportCorruption/Recover (borra db+wal+shm), una recuperación por sesión y luego desactivado hasta "Reindexar"; Open lanza IndexUnavailableException si no hay índice
+src/ZeroStart.Core/Storage/UserDatabaseMaintenance.cs — mantenimiento de arranque de zerostart.db (migra quitando tablas de archivos + VACUUM, quick_check, rescate fila por fila y renombrado a zerostart.corrupt-*.db, máx. 2)
+src/ZeroStart.App/StorageLog.cs — storage.log (una línea por evento de corrupción/rescate/migración)
+tests/ZeroStart.Core.Tests/Storage/UserDatabaseMaintenanceTests.cs — tests de migración, rescate (páginas dañadas, NOTADB, solo las 2 últimas copias) y barrera de apertura
+tests/ZeroStart.Core.Tests/Files/FilesRecoveryTests.cs — tests de files.db corrupta (recrear + reindexar), búsqueda sin excepción, desactivado tras la 2ª, cambio de modo
 src/ZeroStart.Core/Files/LightRoots.cs — raíces secundarias del indexador: Default() (Archivos de programa + otras unidades fijas) y FixedDrives() (todas las fijas)
 tests/ZeroStart.Core.Tests/Files/IndexModeTests.cs — tests de los modos de indexación Liviano/Completo y carpetas del sistema
 tests/ZeroStart.Core.Tests/{Search,Storage,Settings}/ — tests del motor, storage y settings (FakeProvider para tests)

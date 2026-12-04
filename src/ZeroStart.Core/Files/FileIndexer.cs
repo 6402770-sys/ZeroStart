@@ -44,6 +44,7 @@ public sealed class FileIndexer : IDisposable
     private const string MetaGen = "gen";
     private const string MetaLastFullScan = "last_full_scan";
     private const string MetaSignature = "signature";
+    private const string MetaMode = "mode";
 
     // Hidden/System se saltean siempre. Los puntos de reanálisis se saltean solo si son symlinks/junctions de
     // carpeta (riesgo de ciclos, p. ej. perfiles con junctions): los de la nube (OneDrive) tienen el atributo
@@ -69,7 +70,7 @@ public sealed class FileIndexer : IDisposable
         "ON CONFLICT(path) DO UPDATE SET path=excluded.path, name=excluded.name, dir=excluded.dir, " +
         "is_dir=excluded.is_dir, size=excluded.size, mtime=excluded.mtime, root=excluded.root, gen=excluded.gen";
 
-    private readonly Database _db;
+    private readonly FilesDatabase _db;
     private readonly Action<string>? _log;
     private readonly Func<IReadOnlyList<string>>? _lightRoots;
     private readonly Func<IReadOnlyList<string>>? _driveRoots;
@@ -91,20 +92,23 @@ public sealed class FileIndexer : IDisposable
     // Trabajo pendiente para el hilo (todo bajo _lock).
     private bool _initPending;
     private bool _fullScanPending;
+    private bool _recoverPending;   // borrar files.db y reindexar (corrupción, cambio de modo o "Reindexar" con el índice desactivado)
+    private bool _recoverRequested; // el motivo no es corrupción: rehabilita un índice desactivado
+    private CancellationTokenSource? _workCts; // token del trabajo en curso: se cancela para soltar la conexión antes de recuperar
     private readonly List<string> _rootScans = [];
     private readonly Queue<string[]> _applyQueue = new();
 
     private long _count;
     private long _lastGen; // solo lo toca el hilo de trabajo
 
-    /// <param name="db">Base de datos (la migración 2 se aplica al abrirla).</param>
+    /// <param name="db">files.db, el índice descartable (su esquema se crea al abrirla).</param>
     /// <param name="settings">Carpetas y exclusiones; ver <see cref="ApplySettings"/> para cambiarlas.</param>
     /// <param name="gate">Compuerta de pausa; si es null se crea una propia (disponible en <see cref="Gate"/>).</param>
     /// <param name="log">Diagnóstico (cap de filas, errores de watcher/escaneo).</param>
     /// <param name="quietPeriod">Silencio del watcher antes de aplicar un lote. Por defecto 2 s.</param>
     /// <param name="lightRoots">Raíces livianas del modo Liviano (solo carpetas). Null = <see cref="LightRoots.Default"/>; inyectable para tests.</param>
     /// <param name="driveRoots">Unidades que se indexan completas en modo Completo. Null = <see cref="LightRoots.FixedDrives"/>.</param>
-    public FileIndexer(Database db, FilesSettings settings, IndexerGate? gate = null, Action<string>? log = null,
+    public FileIndexer(FilesDatabase db, FilesSettings settings, IndexerGate? gate = null, Action<string>? log = null,
         TimeSpan? quietPeriod = null, Func<IReadOnlyList<string>>? lightRoots = null,
         Func<IReadOnlyList<string>>? driveRoots = null)
     {
@@ -117,9 +121,22 @@ public sealed class FileIndexer : IDisposable
         Gate = gate ?? new IndexerGate();
         _config = Config.From(settings, lightRoots, driveRoots);
         Gate.PausedChanged += OnGatePausedChanged;
+        _db.RecoveryRequested += OnRecoveryRequested;
     }
 
     public IndexerGate Gate { get; }
+
+    /// <summary>files.db se corrompió (o se desactivó): cancela el trabajo en curso para que suelte su conexión.</summary>
+    private void OnRecoveryRequested()
+    {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            if (!_db.IsDisabled) _recoverPending = true;
+            _workCts?.Cancel();
+            if (_started) EnsureWorker();
+        }
+    }
 
     /// <summary>Estado actual. Paused = hay trabajo en curso pero la compuerta lo frena.</summary>
     public IndexStatus Status
@@ -146,12 +163,28 @@ public sealed class FileIndexer : IDisposable
             StartWatchers(_config);
             _ = Task.Run(() => ConsumeEventsAsync(_cts.Token));
             _initPending = true;
+            if (_db.RecoveryPending) _recoverPending = true; // corrupción detectada antes de arrancar (p. ej. al abrir la conexión ociosa)
             EnsureWorker();
         }
     }
 
-    /// <summary>Fuerza un rescan completo ya (ej. botón "Reindexar" de Settings).</summary>
+    /// <summary>
+    /// Fuerza un rescan completo ya (botón "Reindexar" de Settings). Si el índice estaba desactivado por corrupción
+    /// repetida, lo rehabilita: borra files.db y reindexa.
+    /// </summary>
     public void Rescan()
+    {
+        lock (_lock)
+        {
+            if (_disposed || !_started) return;
+            if (_db.IsDisabled) { _recoverPending = true; _recoverRequested = true; }
+            _fullScanPending = true;
+            EnsureWorker();
+        }
+    }
+
+    /// <summary>Rescan completo del timer diario: igual que <see cref="Rescan"/> pero NO rehabilita un índice desactivado.</summary>
+    private void ScheduleDailyScan()
     {
         lock (_lock)
         {
@@ -169,11 +202,19 @@ public sealed class FileIndexer : IDisposable
         {
             if (_disposed) return;
             bool changed = next.Signature != _config.Signature;
+            bool modeChanged = changed && next.ModeKey != _config.ModeKey;
             _config = next;
             if (!_started || !changed) return;
             StopWatchers();
             StartWatchers(next);
             _fullScanPending = true;
+            if (modeChanged)
+            {
+                // Otro modo = otro conjunto de filas: en vez de borrarlas (el archivo no se achica) se recrea files.db.
+                _recoverPending = true;
+                _recoverRequested = true;
+                _workCts?.Cancel();
+            }
             EnsureWorker();
         }
     }
@@ -191,6 +232,7 @@ public sealed class FileIndexer : IDisposable
             _dailyTimer = null;
         }
         Gate.PausedChanged -= OnGatePausedChanged;
+        _db.RecoveryRequested -= OnRecoveryRequested;
         _cts.Cancel(); // también despierta al hilo si estaba bloqueado en la compuerta
         _events.Writer.TryComplete();
         if (worker is not null && worker != Thread.CurrentThread) worker.Join(TimeSpan.FromSeconds(5));
@@ -212,30 +254,44 @@ public sealed class FileIndexer : IDisposable
         _worker.Start();
     }
 
-    private enum Work { Init, Apply, FullScan, Root }
+    private enum Work { Recover, Init, Apply, FullScan, Root }
 
     private void WorkerMain()
     {
-        var ct = _cts.Token;
+        var appCt = _cts.Token;
         RaiseStatus();
         try
         {
-            while (!ct.IsCancellationRequested)
+            while (!appCt.IsCancellationRequested)
             {
                 Work work;
+                CancellationTokenSource workCts;
                 lock (_lock)
                 {
-                    if (_initPending) { _initPending = false; work = Work.Init; }
+                    if (_recoverPending) { work = Work.Recover; }
+                    else if (_db.IsDisabled)
+                    {
+                        // Índice desactivado: se descarta todo hasta el próximo arranque o un "Reindexar".
+                        _initPending = _fullScanPending = false;
+                        _applyQueue.Clear();
+                        _rootScans.Clear();
+                        _workerRunning = false;
+                        break;
+                    }
+                    else if (_initPending) { _initPending = false; work = Work.Init; }
                     else if (_applyQueue.Count > 0) work = Work.Apply;
                     else if (_fullScanPending) { _fullScanPending = false; work = Work.FullScan; }
                     else if (_rootScans.Count > 0) work = Work.Root;
                     else { _workerRunning = false; break; }
+                    _workCts = workCts = CancellationTokenSource.CreateLinkedTokenSource(appCt);
                 }
+                var ct = workCts.Token;
 
                 try
                 {
                     switch (work)
                     {
+                        case Work.Recover: RecoverIndex(); break;
                         case Work.Init: Initialize(ct); break;
                         case Work.Apply: ApplyPending(ct); break;
                         case Work.FullScan: RunFullScan(ct); break;
@@ -246,10 +302,20 @@ public sealed class FileIndexer : IDisposable
                             break;
                     }
                 }
-                catch (OperationCanceledException) { break; }
+                catch (OperationCanceledException) when (appCt.IsCancellationRequested) { break; }
+                catch (OperationCanceledException) { /* cancelado para recuperar files.db: sigue con lo pendiente */ }
+                catch (IndexUnavailableException) { /* recuperación en curso o índice desactivado: el loop lo resuelve */ }
+                catch (SqliteException ex) when (Database.IsCorruption(ex))
+                {
+                    _db.ReportCorruption(ex); // agenda la recuperación (o desactiva el índice si ya se recuperó en esta sesión)
+                }
                 catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException)
                 {
                     _log?.Invoke($"FileIndexer: {work} falló: {ex.Message}");
+                }
+                finally
+                {
+                    lock (_lock) { _workCts = null; workCts.Dispose(); }
                 }
             }
         }
@@ -260,10 +326,39 @@ public sealed class FileIndexer : IDisposable
         }
     }
 
+    /// <summary>Borra files.db (sin conexiones propias abiertas) y agenda un escaneo completo sobre la base nueva.</summary>
+    private void RecoverIndex()
+    {
+        bool requested;
+        lock (_lock)
+        {
+            requested = _recoverRequested;
+            _recoverRequested = false;
+            _recoverPending = false;
+            _applyQueue.Clear();  // los cambios acumulados apuntaban a filas que ya no existen: el escaneo completo los cubre
+            _rootScans.Clear();
+            _dailyTimer?.Dispose();
+            _dailyTimer = null;
+        }
+        bool ok = _db.Recover(requested ? RecoveryReason.Requested : RecoveryReason.Corruption);
+        Interlocked.Exchange(ref _count, 0);
+        _lastGen = 0;
+        if (ok) lock (_lock) _fullScanPending = true;
+        RaiseStatus();
+    }
+
     private void Initialize(CancellationToken ct)
     {
         using var conn = _db.Open();
         ct.ThrowIfCancellationRequested();
+
+        // Los datos del índice son de otro modo (cambió mientras la app estaba cerrada): se recrea files.db.
+        if (GetMeta(conn, MetaMode) is { } storedMode && storedMode != _config.ModeKey)
+        {
+            lock (_lock) { _recoverPending = true; _recoverRequested = true; _fullScanPending = true; }
+            return;
+        }
+
         _lastGen = long.TryParse(GetMeta(conn, MetaGen), out var g) ? g : 0;
         Interlocked.Exchange(ref _count, CountRows(conn));
 
@@ -288,7 +383,7 @@ public sealed class FileIndexer : IDisposable
         {
             if (_disposed) return;
             _dailyTimer?.Dispose();
-            _dailyTimer = new Timer(static s => ((FileIndexer)s!).Rescan(), this, due, Timeout.InfiniteTimeSpan);
+            _dailyTimer = new Timer(static s => ((FileIndexer)s!).ScheduleDailyScan(), this, due, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -304,6 +399,8 @@ public sealed class FileIndexer : IDisposable
 
         using (var conn = _db.Open())
         {
+            SetMeta(conn, MetaMode, cfg.ModeKey); // modo de las filas que se escriben desde ahora (ver Initialize)
+
             // Filas de carpetas que ya no se indexan o que no existen más.
             var stale = new List<string>();
             using (var cmd = conn.CreateCommand())
@@ -919,6 +1016,9 @@ public sealed class FileIndexer : IDisposable
         public HashSet<string> DriveExclusions => _driveExclusions ??= IncludeSystem ? Exclusions : new HashSet<string>(Exclusions.Append("WindowsApps"), StringComparer.OrdinalIgnoreCase);
         private HashSet<string>? _driveExclusions;
         public string Signature { get; }
+
+        /// <summary>Qué conjunto de filas produce la configuración: "light", "full" o "full+sys". Si cambia, files.db se recrea.</summary>
+        public string ModeKey => IsFullMode ? (IncludeSystem ? "full+sys" : "full") : "light";
 
         private static string? Normalize(string raw)
         {
