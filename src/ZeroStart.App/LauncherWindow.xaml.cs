@@ -11,6 +11,7 @@ using ZeroStart.App.Visuals;
 using ZeroStart.Core.Appearance;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Shortcuts;
+using ZeroStart.Platform.Shell;
 using ZeroStart.Platform.Windowing;
 
 namespace ZeroStart.App;
@@ -33,6 +34,7 @@ public partial class LauncherWindow : Window
     private bool _dragged;
     private Point _lastMouse;
     private bool _wasSubView;
+    private bool _menuOpen;
 
     private static DropShadowEffect FrozenShadow()
     {
@@ -55,11 +57,14 @@ public partial class LauncherWindow : Window
         ApplyAppearance();
         appearance.Changed += ApplyAppearance;
 
-        Deactivated += (_, _) => { _lastAutoHideTicks = Environment.TickCount64; Hide(); };
+        // Con el menú real de Windows abierto (la launcher es su dueña) no se oculta sola.
+        Deactivated += (_, _) => { if (_menuOpen) return; _lastAutoHideTicks = Environment.TickCount64; Hide(); };
         IsVisibleChanged += (_, e) => { if (e.NewValue is false) { vm.OnHidden(); ClearPreview(); } };
         PreviewKeyDown += OnPreviewKeyDown;
         vm.HideRequested += Hide;
         vm.FocusSearchRequested += () => SearchBox.Focus();
+        vm.ShellMenuHandler = ShowShellMenuAsync;
+        vm.PanelSelectionChanged += OnPanelSelectionChanged;
         vm.PropertyChanged += OnVmPropertyChanged;
     }
 
@@ -152,10 +157,70 @@ public partial class LauncherWindow : Window
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
                 {
                     if (_vm.PanelMode == PanelMode.Actions) PanelFilterBox.Focus();
+                    else if (_vm.PanelMode == PanelMode.Rename)
+                    {
+                        // Nombre actual con la parte sin extensión seleccionada.
+                        RenameBox.Focus();
+                        var (start, length) = _vm.RenameSelection;
+                        RenameBox.Select(start, length);
+                    }
                     else SearchBox.Focus();
                 });
                 break;
         }
+    }
+
+    // --- Panel de acciones: scroll y menú real de Windows ---------------------------------------------------------
+
+    /// <summary>Con las flechas, la acción seleccionada se hace visible si el panel scrollea.</summary>
+    private void OnPanelSelectionChanged()
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            foreach (var a in _vm.PanelItems)
+            {
+                if (!a.IsSelected) continue;
+                (PanelList.ItemContainerGenerator.ContainerFromItem(a) as FrameworkElement)?.BringIntoView();
+                break;
+            }
+        });
+    }
+
+    private const double PanelWidthDip = 300, PanelRightMarginDip = 12, PanelBottomMarginDip = 46;
+
+    /// <summary>
+    /// "Mostrar más opciones": el menú contextual real de Windows, con su esquina inferior izquierda donde está el panel de
+    /// acciones y la launcher como dueña. La launcher no se oculta mientras el menú está abierto; si el usuario eligió un
+    /// comando se oculta (el comando abre su propia ventana). Se difiere un turno para salir del evento que lo pidió.
+    /// </summary>
+    private Task<bool> ShowShellMenuAsync(string path)
+    {
+        var tcs = new TaskCompletionSource<bool>();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            bool invoked = false;
+            var source = HwndSource.FromHwnd(_hwnd);
+            HwndSourceHook hook = (nint hwnd, int msg, nint wParam, nint lParam, ref bool handled) =>
+            {
+                if (!ShellContextMenu.TryHandleMessage((uint)msg, wParam, lParam, out nint result)) return 0;
+                handled = true;
+                return result;
+            };
+            var pt = PointToScreen(new Point(ActualWidth - PanelRightMarginDip - PanelWidthDip, ActualHeight - PanelBottomMarginDip));
+            _menuOpen = true;
+            source?.AddHook(hook);
+            try { invoked = ShellContextMenu.Show(_hwnd, path, (int)pt.X, (int)pt.Y); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Menú real: " + ex); }
+            finally
+            {
+                source?.RemoveHook(hook);
+                _menuOpen = false;
+            }
+            // Eligió un comando, o cerró el menú haciendo clic en otra ventana: la launcher se oculta; si no, sigue.
+            if (invoked || !IsActive) Hide();
+            tcs.SetResult(invoked);
+        });
+        return tcs.Task;
     }
 
     // --- Vista previa -------------------------------------------------------------------------------------------
@@ -279,6 +344,15 @@ public partial class LauncherWindow : Window
                 e.Handled = true;
                 return;
             }
+            if (_vm.PanelMode == PanelMode.Rename)
+            {
+                // Enter confirma, Esc vuelve a la lista de acciones; el resto es de la caja de texto.
+                if (key == Key.Enter) _ = _vm.CommitRenameAsync();
+                else if (key == Key.Escape) _vm.CancelRename();
+                else return;
+                e.Handled = true;
+                return;
+            }
             switch (key)
             {
                 case Key.Escape: _vm.ClosePanel(); break;
@@ -342,7 +416,7 @@ public partial class LauncherWindow : Window
             e.Handled = true;
             return;
         }
-        if (mods != ModifierKeys.None && _vm.TryRunShortcut(key, mods)) e.Handled = true;
+        if ((mods != ModifierKeys.None || key is >= Key.F1 and <= Key.F24) && _vm.TryRunShortcut(key, mods)) e.Handled = true;
         else if (_vm.IsShortcut(ShortcutIds.LauncherSecondary, key, mods)) { _vm.ActivateSelected(true); e.Handled = true; }
     }
 

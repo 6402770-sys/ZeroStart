@@ -1,5 +1,6 @@
 using ZeroStart.Core.Shortcuts;
 using System.Diagnostics;
+using ZeroStart.Core.Shell;
 using Microsoft.Data.Sqlite;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
@@ -29,21 +30,23 @@ public sealed class FilesProvider : ISearchProvider
     private readonly ShortcutMap _map;
 
     private readonly FilesDatabase _db;
-    private readonly IClipboardWriter _clipboard;
-    private readonly Action<ProcessStartInfo> _start;
     private readonly string _profile;
 
     /// <param name="db">files.db, el índice descartable.</param>
-    /// <param name="clipboard">Destino de "Copiar ruta".</param>
+    /// <param name="clipboard">Destino de "Copiar como ruta de acceso".</param>
     /// <param name="startProcess">Lanza procesos (acciones). Null = Process.Start; inyectable para tests.</param>
-    public FilesProvider(FilesDatabase db, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null, ShortcutMap? map = null)
+    /// <param name="shell">Acciones nativas (copiar, cortar, eliminar, propiedades…); null = solo las que no las necesitan.</param>
+    public FilesProvider(FilesDatabase db, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null, ShortcutMap? map = null,
+        IShellItemActions? shell = null)
     {
         _db = db;
         _map = map ?? ShortcutMap.Default;
-        _clipboard = clipboard;
-        _start = startProcess ?? (psi => Process.Start(psi)?.Dispose());
+        Actions = new FileActions(db, clipboard, startProcess, _map, shell);
         _profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).TrimEnd('\\');
     }
+
+    /// <summary>Constructor de acciones (lo usa también la launcher para los archivos recientes del Inicio).</summary>
+    public FileActions Actions { get; }
 
     public string Id => "files";
     public IReadOnlyList<string> Prefixes => _map.Prefixes(ShortcutIds.PrefixFiles);
@@ -98,7 +101,7 @@ public sealed class FilesProvider : ISearchProvider
             if (longTokens.Length > 0)
             {
                 cmd.CommandText =
-                    "SELECT f.path, f.name, f.dir, f.mtime FROM files_fts JOIN files f ON f.id = files_fts.rowid " +
+                    "SELECT f.path, f.name, f.dir, f.mtime, f.is_dir FROM files_fts JOIN files f ON f.id = files_fts.rowid " +
                     "WHERE files_fts MATCH $q LIMIT " + Candidates;
                 cmd.Parameters.AddWithValue("$q", BuildMatch(longTokens));
             }
@@ -106,7 +109,7 @@ public sealed class FilesProvider : ISearchProvider
             {
                 // Trigram necesita >= 3 caracteres: con 1-2 se usa prefijo de nombre (solo con el "/" explícito).
                 cmd.CommandText =
-                    "SELECT path, name, dir, mtime FROM files WHERE name LIKE $p ESCAPE '\\' LIMIT " + Candidates;
+                    "SELECT path, name, dir, mtime, is_dir FROM files WHERE name LIKE $p ESCAPE '\\' LIMIT " + Candidates;
                 cmd.Parameters.AddWithValue("$p", EscapeLike(tokens[0]) + "%");
             }
             else
@@ -117,7 +120,7 @@ public sealed class FilesProvider : ISearchProvider
             ct.ThrowIfCancellationRequested();
             using var r = cmd.ExecuteReader();
             while (r.Read())
-                candidates.Add(new Candidate(r.GetString(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? 0 : r.GetInt64(3)));
+                candidates.Add(new Candidate(r.GetString(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? 0 : r.GetInt64(3), r.GetInt64(4) != 0));
         }
         if (candidates.Count == 0) return [];
 
@@ -149,7 +152,7 @@ public sealed class FilesProvider : ISearchProvider
         return results;
     }
 
-    private readonly record struct Candidate(string Path, string Name, string Dir, long Mtime);
+    private readonly record struct Candidate(string Path, string Name, string Dir, long Mtime, bool IsDir);
 
     /// <summary>"a" "b": cada token entre comillas (con " duplicadas) = frase trigram; se combinan con AND.</summary>
     internal static string BuildMatch(IEnumerable<string> tokens) =>
@@ -185,16 +188,7 @@ public sealed class FilesProvider : ISearchProvider
             IconRef.FromPath(path),
             SectionName,
             score,
-            [
-                new ResultAction("Abrir", new Shortcut(false, false, false, "Enter"),
-                    _ => Run(Open(path))),
-                new ResultAction("Abrir ubicación", _map.For(ShortcutIds.AppOpenLocation),
-                    _ => Run(ShowInExplorer(path))),
-                new ResultAction("Copiar ruta", _map.For(ShortcutIds.CopyExtra),
-                    _ => _clipboard.SetTextAsync(path)),
-                new ResultAction("Abrir con…", null,
-                    _ => Run(OpenWith(path))),
-            ]);
+            Actions.Build(path, c.IsDir));
     }
 
     private string DisplayDir(string dir)
@@ -206,14 +200,4 @@ public sealed class FilesProvider : ISearchProvider
         }
         return dir;
     }
-
-    private Task Run(ProcessStartInfo psi) => Task.Run(() => _start(psi));
-
-    internal static ProcessStartInfo Open(string path) => new(path) { UseShellExecute = true };
-
-    internal static ProcessStartInfo ShowInExplorer(string path) =>
-        new("explorer.exe") { Arguments = "/select,\"" + path + "\"", UseShellExecute = false };
-
-    internal static ProcessStartInfo OpenWith(string path) =>
-        new("rundll32.exe") { Arguments = "shell32.dll,OpenAs_RunDLL \"" + path + "\"", UseShellExecute = false };
 }

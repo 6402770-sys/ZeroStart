@@ -38,6 +38,9 @@ public sealed class ShortcutMap
     public string Prefix(string id) => _snap.Prefixes[id];
     public IReadOnlyList<string> Prefixes(string id) => _snap.PrefixLists[id];
     public Shortcut For(string id) => _snap.Actions[id];
+
+    /// <summary>El atajo efectivo o null si la acción no tiene ninguno (sin default y sin asignar).</summary>
+    public Shortcut? Optional(string id) => _snap.Actions.GetValueOrDefault(id);
     public string ActionText(string id) => _snap.ActionTexts[id];
     public IReadOnlyDictionary<string, string> AllPrefixes => _snap.Prefixes;
     public IReadOnlyDictionary<string, string> AllActions => _snap.ActionTexts;
@@ -75,8 +78,7 @@ public sealed class ShortcutMap
         var actions = new Dictionary<string, string>();
         foreach (var d in ShortcutCatalog.Actions)
         {
-            ShortcutText.TryParse(d.Default, out var def);
-            actions[d.Id] = ShortcutText.Format(def);
+            actions[d.Id] = ShortcutText.TryParse(d.Default, out var def) ? ShortcutText.Format(def) : "";
         }
 
         if (settings?.Prefixes is { } po)
@@ -93,10 +95,7 @@ public sealed class ShortcutMap
 
         var parsed = new Dictionary<string, Shortcut>();
         foreach (var (id, text) in actions)
-        {
-            ShortcutText.TryParse(text, out var sc);
-            parsed[id] = sc;
-        }
+            if (ShortcutText.TryParse(text, out var sc)) parsed[id] = sc; // sin atajo: no figura
         var lists = prefixes.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)[kv.Value]);
         var chips = ShortcutCatalog.Prefixes
             .Select(d => (Prefix: prefixes[d.Id], Chip: d.Title))

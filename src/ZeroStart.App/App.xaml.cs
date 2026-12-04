@@ -14,6 +14,7 @@ using ZeroStart.Core.Files;
 using ZeroStart.Core.Icons;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Shell;
 using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Snippets;
 using ZeroStart.Core.Startup;
@@ -93,6 +94,9 @@ public partial class App : Application
         sc.AddSingleton<SettingsService>();
         sc.AddSingleton<ISettingsLauncher>(sp => sp.GetRequiredService<SettingsService>());
         _services = sc.BuildServiceProvider();
+        // Se crea acá, en el hilo UI: captura su contexto para Propiedades y el menú real (si lo creara primero el hilo del
+        // pool que arma los providers, no tendría a quién volver).
+        _services.GetRequiredService<IShellItemActions>();
 
         _services.GetRequiredService<SettingsStore>().Load();
         _services.GetRequiredService<BackendLoader>(); // arranca la carga de frecencia en un hilo del pool
@@ -106,7 +110,7 @@ public partial class App : Application
         if (!_startedWithHardware)
             System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         var appearance = _services.GetRequiredService<AppearanceService>();
-        if (!appearance.IsDark) ThemeService.Apply(general.Theme); // el XAML ya arranca en oscuro
+        ThemeService.Apply(general.Theme); // también en oscuro: genera las variantes del acento de Windows para el tema
         _services.GetRequiredService<SettingsStore>().Changed += appearance.Apply;
         var launcher = _services.GetRequiredService<LauncherWindow>();
         _services.GetRequiredService<TrayService>();
@@ -154,6 +158,7 @@ public partial class App : Application
 #endif
         sc.AddSingleton<IPowerCommands, PowerCommands>();
         sc.AddSingleton<ZeroStart.Core.Commands.ISystemAnimations>(_ => SystemAnimationState.Source);
+        sc.AddSingleton<IShellItemActions>(_ => new ShellItemActions());
         sc.AddSingleton<IAppCatalog>(_ => new AppCatalog());
         sc.AddSingleton<IIconSource>(_ => new IconService());
         sc.AddSingleton<IAppLauncher, AppLauncher>();
@@ -162,10 +167,13 @@ public partial class App : Application
 
         sc.AddSingleton<ISearchProvider>(sp => new AppsProvider(sp.GetRequiredService<IAppCatalog>(),
             sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<SettingsStore>(),
-            sp.GetRequiredService<ISettingsLauncher>(), sp.GetRequiredService<ShortcutMap>()));
+            sp.GetRequiredService<ISettingsLauncher>(), sp.GetRequiredService<ShortcutMap>(),
+            sp.GetRequiredService<IShellItemActions>(), sp.GetRequiredService<IClipboardWriter>()));
         sc.AddSingleton<ISearchProvider>(sp => new CalculatorProvider(sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>()));
-        sc.AddSingleton<ISearchProvider>(sp => new FilesProvider(sp.GetRequiredService<FilesDatabase>(),
-            sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>()));
+        sc.AddSingleton(sp => new FilesProvider(sp.GetRequiredService<FilesDatabase>(),
+            sp.GetRequiredService<IClipboardWriter>(), null, sp.GetRequiredService<ShortcutMap>(), sp.GetRequiredService<IShellItemActions>()));
+        sc.AddSingleton<ISearchProvider>(sp => sp.GetRequiredService<FilesProvider>());
+        sc.AddSingleton(sp => sp.GetRequiredService<FilesProvider>().Actions); // la launcher arma con esto las acciones de los archivos recientes
         sc.AddSingleton<ISearchProvider>(sp => new ClipboardProvider(sp.GetRequiredService<ClipboardStore>(),
             sp.GetRequiredService<IPasteService>(), null, sp.GetRequiredService<ShortcutMap>()));
         sc.AddSingleton<ISearchProvider>(sp => new SystemCommandsProvider(sp.GetRequiredService<IPowerCommands>(), null, null, sp.GetRequiredService<ShortcutMap>()));

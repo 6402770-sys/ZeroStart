@@ -25,6 +25,7 @@ internal static unsafe class ClipboardNative
     public static readonly uint FmtViewerIgnore = PInvoke.RegisterClipboardFormat("Clipboard Viewer Ignore");
     public static readonly uint FmtCanInclude = PInvoke.RegisterClipboardFormat("CanIncludeInClipboardHistory");
     public static readonly uint FmtPng = PInvoke.RegisterClipboardFormat("PNG");
+    public static readonly uint FmtDropEffect = PInvoke.RegisterClipboardFormat("Preferred DropEffect");
 
     /// <summary>Contenido tal cual estaba (para restaurarlo luego de pegar).</summary>
     public sealed record Snapshot(string? Text, byte[]? Dib, uint DibFormat, IReadOnlyList<string>? Files);
@@ -268,6 +269,14 @@ internal static unsafe class ClipboardNative
         int o = 20;
         foreach (var p in paths) o += Encoding.Unicode.GetBytes(p, 0, p.Length, b, o) + 2;
         return SetBytes(CfHDrop, b);
+    }
+
+    /// <summary>"Preferred DropEffect" (1 = copiar, 2 = mover): el Explorador lo lee al pegar un CF_HDROP.</summary>
+    public static bool WriteDropEffect(uint effect)
+    {
+        Span<byte> b = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, effect);
+        return SetBytes(FmtDropEffect, b);
     }
 
     public static bool WriteRawDib(byte[] dib, uint format) => SetBytes(format, dib);

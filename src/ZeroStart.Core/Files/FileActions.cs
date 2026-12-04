@@ -1,0 +1,171 @@
+using System.Diagnostics;
+using ZeroStart.Core.Clipboard;
+using ZeroStart.Core.Search;
+using ZeroStart.Core.Shell;
+using ZeroStart.Core.Shortcuts;
+
+namespace ZeroStart.Core.Files;
+
+/// <summary>
+/// Acciones de un archivo o carpeta con el orden, los nombres y los grupos del menú contextual de Windows 11. Cada una solo
+/// aparece si aplica (Ejecutar como administrador solo en ejecutables, Abrir en Terminal solo con wt.exe, etc.).
+/// Sin <see cref="IShellItemActions"/> (tests) faltan las que necesitan lo nativo (copiar, cortar, eliminar, propiedades…).
+/// </summary>
+public sealed class FileActions
+{
+    private static readonly string[] AdminExtensions = [".exe", ".msi", ".bat", ".cmd", ".ps1", ".lnk"];
+
+    private static readonly string[] TextExtensions =
+    [
+        ".txt", ".log", ".md", ".ini", ".cfg", ".conf", ".json", ".xml", ".yaml", ".yml", ".csv", ".bat", ".cmd", ".ps1", ".reg", ".config",
+    ];
+
+    private readonly FilesDatabase? _db;
+    private readonly IClipboardWriter _clipboard;
+    private readonly Action<ProcessStartInfo> _start;
+    private readonly ShortcutMap _map;
+    private readonly IShellItemActions? _shell;
+
+    /// <param name="db">files.db: se actualiza al renombrar o eliminar (null = sin índice).</param>
+    public FileActions(FilesDatabase? db, IClipboardWriter clipboard, Action<ProcessStartInfo>? startProcess = null,
+        ShortcutMap? map = null, IShellItemActions? shell = null)
+    {
+        _db = db;
+        _clipboard = clipboard;
+        _start = startProcess ?? (psi => Process.Start(psi)?.Dispose());
+        _map = map ?? ShortcutMap.Default;
+        _shell = shell;
+    }
+
+    public static bool CanRunAsAdmin(string path) => HasExtension(path, AdminExtensions);
+
+    public static bool IsEditableText(string path) => HasExtension(path, TextExtensions);
+
+    private static bool HasExtension(string path, string[] list)
+    {
+        string ext = Path.GetExtension(path);
+        return ext.Length > 0 && Array.Exists(list, e => e.Equals(ext, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public IReadOnlyList<ResultAction> Build(string path, bool isDir)
+    {
+        var list = new List<ResultAction>(16);
+        void Add(ResultAction a) => list.Add(a);
+        Shortcut? Sc(string id) => _map.Optional(id);
+
+        // Grupo 0: abrir.
+        Add(new("Abrir", new Shortcut(false, false, false, "Enter"), _ => Run(Open(path))));
+        if (!isDir && CanRunAsAdmin(path))
+            Add(new("Ejecutar como administrador", Sc(ShortcutIds.AppRunAsAdmin), _ => Run(RunAsAdmin(path))));
+        if (!isDir)
+            Add(new("Abrir con…", Sc(ShortcutIds.FileOpenWith), _ => Run(OpenWith(path))));
+        if (!isDir)
+            Add(new("Abrir ubicación del archivo", Sc(ShortcutIds.AppOpenLocation), _ => Run(ShowInExplorer(path)), Secondary: true));
+        if (isDir && _shell?.TerminalAvailable == true)
+            Add(new("Abrir en Terminal", Sc(ShortcutIds.FileOpenTerminal), _ => Run(OpenInTerminal(path))));
+        if (!isDir && IsEditableText(path))
+            Add(new("Editar en el Bloc de notas", Sc(ShortcutIds.FileEditNotepad), _ => Run(EditInNotepad(path))));
+
+        // Grupo 1: copiar.
+        Add(new("Copiar como ruta de acceso", Sc(ShortcutIds.CopyExtra), _ => _clipboard.SetTextAsync(path), Group: 1));
+        if (_shell is not null)
+        {
+            Add(new("Copiar", Sc(ShortcutIds.FileCopy), _ => _shell.CopyToClipboardAsync(path, cut: false), Group: 1));
+            Add(new("Cortar", Sc(ShortcutIds.FileCut), _ => _shell.CopyToClipboardAsync(path, cut: true), Group: 1));
+        }
+
+        // Grupo 2: cambiar nombre, acceso directo, eliminar.
+        Add(new("Cambiar nombre", Sc(ShortcutIds.FileRename), _ => Task.CompletedTask, Group: 2,
+            After: AfterAction.Refresh, Edit: RenameEdit(path, isDir)));
+        if (isDir && _shell is not null)
+            Add(new("Anclar a Acceso rápido", Sc(ShortcutIds.FilePinQuickAccess), _ => _shell.PinToQuickAccessAsync(path), Group: 2));
+        if (_shell is not null)
+        {
+            Add(new("Crear acceso directo", Sc(ShortcutIds.FileCreateShortcut),
+                ctx => CreateShortcut(ctx, path), Group: 2, After: AfterAction.Stay));
+            Add(new("Eliminar", Sc(ShortcutIds.FileDelete), ctx => Recycle(ctx, path), Destructive: true, Group: 2,
+                After: AfterAction.Refresh));
+        }
+
+        // Grupo 3: propiedades y menú real.
+        if (_shell is not null)
+        {
+            Add(new("Propiedades", Sc(ShortcutIds.FileProperties), _ => _shell.ShowPropertiesAsync(path), Group: 3));
+            Add(new("Mostrar más opciones", Sc(ShortcutIds.FileMoreOptions), ctx => ShowMoreOptions(ctx, path), Group: 3,
+                After: AfterAction.Stay));
+        }
+        return list;
+    }
+
+    // --- Cambiar nombre ----------------------------------------------------------------------------------------
+
+    private InlineEdit RenameEdit(string path, bool isDir)
+    {
+        string name = Path.GetFileName(path);
+        if (name.Length == 0) name = path; // raíz de unidad: no se puede renombrar de verdad, el error lo dice al confirmar
+        var (start, len) = FileRename.NameSelection(name, isDir);
+        return new InlineEdit(name, start, len, text => Task.Run(() => Rename(path, text, isDir)));
+    }
+
+    private string? Rename(string path, string newName, bool isDir)
+    {
+        var (error, newPath) = FileRename.Apply(path, newName, isDir);
+        if (error is not null) return error;
+        if (_db is not null && newPath is not null && !string.Equals(newPath, path, StringComparison.Ordinal))
+            FileIndexEdits.Rename(_db, path, newPath, isDir);
+        return null;
+    }
+
+    // --- Crear acceso directo, eliminar, menú real ---------------------------------------------------------------
+
+    private async Task CreateShortcut(ActionContext ctx, string path)
+    {
+        try
+        {
+            string name = Path.GetFileName(path);
+            await _shell!.CreateDesktopShortcutAsync(path, name.Length > 0 ? name : path).ConfigureAwait(false);
+            ctx.Host?.Notify("Acceso directo creado en el Escritorio.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ctx.Host?.Notify($"No se pudo crear el acceso directo ({ex.Message.TrimEnd('.', ' ')}).");
+        }
+    }
+
+    private async Task Recycle(ActionContext ctx, string path)
+    {
+        try
+        {
+            await _shell!.RecycleAsync(path).ConfigureAwait(false);
+            if (_db is not null) FileIndexEdits.Remove(_db, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ctx.Host?.Notify($"No se pudo enviar a la Papelera ({ex.Message.TrimEnd('.', ' ')}).");
+        }
+    }
+
+    private static Task ShowMoreOptions(ActionContext ctx, string path) =>
+        ctx.Host is { } host ? host.ShowShellMenuAsync(path) : Task.CompletedTask;
+
+    // --- Procesos ------------------------------------------------------------------------------------------------
+
+    private Task Run(ProcessStartInfo psi) => Task.Run(() => _start(psi));
+
+    internal static ProcessStartInfo Open(string path) => new(path) { UseShellExecute = true };
+
+    internal static ProcessStartInfo RunAsAdmin(string path) => new(path) { UseShellExecute = true, Verb = "runas" };
+
+    internal static ProcessStartInfo ShowInExplorer(string path) =>
+        new("explorer.exe") { Arguments = "/select,\"" + path + "\"", UseShellExecute = false };
+
+    internal static ProcessStartInfo OpenWith(string path) =>
+        new("rundll32.exe") { Arguments = "shell32.dll,OpenAs_RunDLL \"" + path + "\"", UseShellExecute = false };
+
+    public static ProcessStartInfo OpenInTerminal(string path) =>
+        // Una barra final antes de la comilla la escaparía (C:\ → "C:\\").
+        new("wt.exe") { Arguments = "-d \"" + (path.EndsWith('\\') ? path + "\\" : path) + "\"", UseShellExecute = false };
+
+    internal static ProcessStartInfo EditInNotepad(string path) =>
+        new("notepad.exe") { Arguments = "\"" + path + "\"", UseShellExecute = false };
+}

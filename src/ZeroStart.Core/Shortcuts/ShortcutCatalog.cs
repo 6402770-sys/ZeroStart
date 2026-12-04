@@ -5,7 +5,10 @@ namespace ZeroStart.Core.Shortcuts;
 /// <summary>Prefijo de búsqueda configurable. <see cref="Title"/> es el nombre del chip del launcher.</summary>
 public sealed record PrefixDef(string Id, string Title, string Description, string Default);
 
-/// <summary>Atajo de acción configurable (con modificadores salvo que <see cref="AllowNoModifier"/>).</summary>
+/// <summary>
+/// Atajo de acción configurable (con modificadores salvo que <see cref="AllowNoModifier"/>). <see cref="Default"/> vacío =
+/// sin atajo por defecto (se puede asignar en la configuración).
+/// </summary>
 public sealed record ActionDef(string Id, string Title, string Default, bool AllowNoModifier = false);
 
 /// <summary>Ids estables de prefijos y atajos (se guardan en settings.json).</summary>
@@ -29,6 +32,19 @@ public static class ShortcutIds
     public const string ClipboardPin = "clipboard.pin";
     public const string ClipboardDelete = "clipboard.delete";
     public const string WindowClose = "window.close";
+
+    // F5c: acciones del menú de archivos, carpetas y apps (como el menú contextual de Windows 11).
+    public const string FileOpenWith = "file.openWith";
+    public const string FileEditNotepad = "file.editNotepad";
+    public const string FileOpenTerminal = "file.openTerminal";
+    public const string FileCopy = "file.copy";
+    public const string FileCut = "file.cut";
+    public const string FileRename = "file.rename";
+    public const string FileCreateShortcut = "file.createShortcut";
+    public const string FileDelete = "file.delete";
+    public const string FileProperties = "file.properties";
+    public const string FilePinQuickAccess = "file.pinQuickAccess";
+    public const string FileMoreOptions = "file.moreOptions";
 }
 
 /// <summary>Catálogo de lo configurable: ids, títulos en español y valores por defecto.</summary>
@@ -57,6 +73,17 @@ public static class ShortcutCatalog
         new(ShortcutIds.ClipboardPin, "Fijar en el portapapeles", "Ctrl+Shift+P"),
         new(ShortcutIds.ClipboardDelete, "Eliminar del portapapeles", "Ctrl+Backspace"),
         new(ShortcutIds.WindowClose, "Cerrar ventana", "Ctrl+W"),
+        new(ShortcutIds.FileOpenWith, "Abrir con…", ""),
+        new(ShortcutIds.FileEditNotepad, "Editar en el Bloc de notas", ""),
+        new(ShortcutIds.FileOpenTerminal, "Abrir en Terminal", ""),
+        new(ShortcutIds.FileCopy, "Copiar archivo o carpeta", ""),
+        new(ShortcutIds.FileCut, "Cortar archivo o carpeta", ""),
+        new(ShortcutIds.FileRename, "Cambiar nombre", "F2", AllowNoModifier: true),
+        new(ShortcutIds.FileCreateShortcut, "Crear acceso directo", ""),
+        new(ShortcutIds.FileDelete, "Eliminar (a la Papelera)", "Ctrl+Shift+Delete"),
+        new(ShortcutIds.FileProperties, "Propiedades", "Alt+Enter"),
+        new(ShortcutIds.FilePinQuickAccess, "Anclar a Acceso rápido", ""),
+        new(ShortcutIds.FileMoreOptions, "Mostrar más opciones", "Shift+F10", AllowNoModifier: true),
     ];
 
     public static PrefixDef? FindPrefix(string id) => Prefixes.FirstOrDefault(p => p.Id == id);

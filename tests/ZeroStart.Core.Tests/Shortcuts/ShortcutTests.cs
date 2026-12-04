@@ -97,7 +97,8 @@ public sealed class ShortcutValidatorTests
         var p = Defaults();
         foreach (var (id, v) in p) ShortcutValidator.CheckPrefix(id, v, p).Should().BeNull(id);
         var a = ActionDefaults();
-        foreach (var (id, v) in a) ShortcutValidator.CheckAction(id, v, a).Should().BeNull(id);
+        // Default vacío = sin atajo por defecto: no se valida (no figura en el mapa efectivo).
+        foreach (var (id, v) in a.Where(kv => kv.Value.Length > 0)) ShortcutValidator.CheckAction(id, v, a).Should().BeNull(id);
     }
 
     [Theory]
@@ -111,6 +112,92 @@ public sealed class ShortcutValidatorTests
     {
         ShortcutText.TryParse(input, out var s).Should().BeTrue();
         ShortcutText.Format(s).Should().Be(expected);
+    }
+}
+
+public sealed class FileActionShortcutTests
+{
+    private static IReadOnlyDictionary<string, string> Effective() =>
+        ShortcutCatalog.Actions.ToDictionary(a => a.Id, a => a.Default);
+
+    [Fact]
+    public void NewDefaults_AreTheOnesInTheDesign()
+    {
+        string D(string id) => ShortcutCatalog.FindAction(id)!.Default;
+        D(ShortcutIds.FileRename).Should().Be("F2");
+        D(ShortcutIds.FileProperties).Should().Be("Alt+Enter");
+        D(ShortcutIds.FileDelete).Should().Be("Ctrl+Shift+Delete");
+        D(ShortcutIds.FileMoreOptions).Should().Be("Shift+F10");
+        foreach (var id in new[] { ShortcutIds.FileCopy, ShortcutIds.FileCut, ShortcutIds.FileOpenWith, ShortcutIds.FileOpenTerminal,
+                     ShortcutIds.FileEditNotepad, ShortcutIds.FileCreateShortcut, ShortcutIds.FilePinQuickAccess })
+            D(id).Should().BeEmpty(id);
+        ShortcutCatalog.FindAction(ShortcutIds.FileRename)!.AllowNoModifier.Should().BeTrue();
+        ShortcutCatalog.FindAction(ShortcutIds.FileMoreOptions)!.AllowNoModifier.Should().BeTrue();
+    }
+
+    [Fact]
+    public void NewDefaults_DoNotCollideWithAnyOtherAction_AndIdsAreUnique()
+    {
+        ShortcutCatalog.Actions.Select(a => a.Id).Should().OnlyHaveUniqueItems();
+        var assigned = ShortcutCatalog.Actions.Where(a => a.Default.Length > 0)
+            .Select(a => { ShortcutText.TryParse(a.Default, out var s).Should().BeTrue(a.Id); return ShortcutText.Format(s); }).ToList();
+        assigned.Should().OnlyHaveUniqueItems();
+        var eff = Effective();
+        foreach (var a in ShortcutCatalog.Actions.Where(a => a.Default.Length > 0))
+            ShortcutValidator.CheckAction(a.Id, a.Default, eff).Should().BeNull(a.Id);
+    }
+
+    [Fact]
+    public void NoNewDefault_UsesTextBoxKeys()
+    {
+        var banned = new[] { "Ctrl+C", "Ctrl+X", "Ctrl+V", "Ctrl+A", "Ctrl+Z", "Delete", "Backspace" };
+        foreach (var a in ShortcutCatalog.Actions.Where(a => a.Default.Length > 0))
+            banned.Should().NotContain(a.Default, a.Id);
+    }
+
+    [Fact]
+    public void ExistingShortcuts_AreRejectedForNewActions_AndViceVersa()
+    {
+        var eff = Effective();
+        ShortcutValidator.CheckAction(ShortcutIds.FileMoreOptions, "F2", eff).Should().Contain("Cambiar nombre");
+        ShortcutValidator.CheckAction(ShortcutIds.FileCopy, "Alt+Enter", eff).Should().Contain("Propiedades");
+        ShortcutValidator.CheckAction(ShortcutIds.FileCopy, "Ctrl+O", eff).Should().Contain("Abrir ubicación");
+        ShortcutValidator.CheckAction(ShortcutIds.ItemPin, "Shift+F10", eff).Should().Contain("Mostrar más opciones");
+        ShortcutValidator.CheckAction(ShortcutIds.FileCopy, "Ctrl+Shift+Delete", eff).Should().Contain("Eliminar");
+        // Un atajo libre sí se puede asignar a una acción sin atajo.
+        ShortcutValidator.CheckAction(ShortcutIds.FileCopy, "Ctrl+Shift+Insert", eff).Should().BeNull();
+    }
+
+    [Fact]
+    public void WithoutModifier_OnlyForTheActionsThatAllowIt()
+    {
+        var eff = Effective();
+        ShortcutValidator.CheckAction(ShortcutIds.FileRename, "F3", eff).Should().BeNull();
+        ShortcutValidator.CheckAction(ShortcutIds.FileMoreOptions, "F10", eff).Should().BeNull();
+        ShortcutValidator.CheckAction(ShortcutIds.FileCopy, "F3", eff).Should().Contain("al menos");
+    }
+
+    [Fact]
+    public void Map_UnassignedActionsHaveNoShortcut_AndOverridesApply()
+    {
+        var m = ShortcutMap.Default;
+        m.Optional(ShortcutIds.FileCopy).Should().BeNull();
+        m.ActionText(ShortcutIds.FileCopy).Should().BeEmpty();
+        m.Optional(ShortcutIds.FileRename).Should().Be(new Shortcut(false, false, false, "F2"));
+        m.Optional(ShortcutIds.FileMoreOptions).Should().Be(new Shortcut(false, true, false, "F10"));
+        m.For(ShortcutIds.ItemPin).Should().Be(new Shortcut(true, false, false, "P"));
+
+        string dir = Path.Combine(Path.GetTempPath(), "zs-fas-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new SettingsStore(Path.Combine(dir, "settings.json"));
+            store.Update(s => s with { Shortcuts = new ShortcutSettings { Actions = new Dictionary<string, string>
+                { [ShortcutIds.FileCopy] = "Ctrl+Shift+Insert", [ShortcutIds.FileCut] = "F2" } } });
+            var map = new ShortcutMap(store);
+            map.Optional(ShortcutIds.FileCopy).Should().Be(new Shortcut(true, true, false, "Insert"));
+            map.Optional(ShortcutIds.FileCut).Should().BeNull("F2 choca con Cambiar nombre: el override inválido se ignora");
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
     }
 }
 

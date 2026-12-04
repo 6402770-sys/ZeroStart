@@ -105,8 +105,13 @@ public sealed record PrefixChipVm(string Name, IconRef Icon, string Insert)
 public sealed class ActionVm : SelectableVm
 {
     public ActionVm(string? resultId, string? section, string title, string? chip, Func<ActionContext, Task> execute,
-        bool destructive = false, bool isExtra = false, Shortcut? shortcut = null)
+        bool destructive = false, bool isExtra = false, Shortcut? shortcut = null, int group = 0,
+        AfterAction after = AfterAction.Hide, InlineEdit? edit = null, bool secondary = false)
     {
+        Group = group;
+        After = after;
+        Edit = edit;
+        Secondary = secondary;
         ResultId = resultId;
         Section = section;
         Title = title;
@@ -128,6 +133,27 @@ public sealed class ActionVm : SelectableVm
     public string? ResultId { get; }
     public string? Section { get; }
     public string Title { get; }
+
+    /// <summary>Grupo del panel (una línea fina separa un grupo del siguiente).</summary>
+    public int Group { get; }
+
+    /// <summary>Qué hace la launcher al ejecutarla (ocultarse, quedarse, volver a buscar).</summary>
+    public AfterAction After { get; }
+
+    /// <summary>Cambiar nombre: el panel pasa al modo de edición en vez de ejecutar.</summary>
+    public InlineEdit? Edit { get; }
+
+    /// <summary>La acción de Ctrl+Enter.</summary>
+    public bool Secondary { get; }
+
+    private bool _startsGroup;
+
+    /// <summary>Va una línea separadora arriba (primera de su grupo en la lista que se muestra, no la primera de todas).</summary>
+    public bool StartsGroup
+    {
+        get => _startsGroup;
+        set => SetProperty(ref _startsGroup, value);
+    }
 
     /// <summary>Acción destructiva a la espera de la segunda confirmación (3 s).</summary>
     public bool IsConfirming

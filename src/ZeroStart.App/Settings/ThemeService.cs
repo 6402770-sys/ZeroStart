@@ -24,11 +24,12 @@ public static class ThemeService
         catch { return false; }
     }
 
-    /// <summary>Aplica el tema a los recursos de Wpf.Ui. Devuelve true si es oscuro.</summary>
+    /// <summary>Aplica el tema a los recursos de Wpf.Ui con el acento de Windows y sus variantes para ese tema (en claro, los textos de acento
+    /// usan los tonos oscuros; sin esto quedaba el celeste del tema oscuro, con contraste 1,8:1). Devuelve true si es oscuro.</summary>
     public static bool Apply(string? theme)
     {
         bool dark = IsDark(theme);
-        ApplicationThemeManager.Apply(dark ? ApplicationTheme.Dark : ApplicationTheme.Light, WindowBackdropType.None, updateAccent: false);
+        ApplicationThemeManager.Apply(dark ? ApplicationTheme.Dark : ApplicationTheme.Light, WindowBackdropType.None, updateAccent: true);
         return dark;
     }
 }

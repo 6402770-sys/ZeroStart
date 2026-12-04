@@ -166,8 +166,7 @@ public partial class ShortcutsPage : Page
 
     private static string ActionDefault(ActionDef def)
     {
-        ShortcutText.TryParse(def.Default, out var s);
-        return ShortcutText.Format(s);
+        return ShortcutText.TryParse(def.Default, out var s) ? ShortcutText.Format(s) : ""; // "" = sin atajo por defecto
     }
 
     /// <summary>Guarda (o quita, con null) un override; el ShortcutMap se reconstruye solo con el Changed del store.</summary>

@@ -130,3 +130,25 @@ GUITHREADINFO
 
 GetDpiForSystem
 SystemParametersInfo
+FOLDERID_Desktop
+IShellLinkW
+ShellLink
+IPersistFile
+IFileOperation
+FileOperation
+SHParseDisplayName
+SHBindToParent
+IShellFolder
+IContextMenu
+IContextMenu2
+IContextMenu3
+CreatePopupMenu
+DestroyMenu
+TrackPopupMenuEx
+CMINVOKECOMMANDINFOEX
+SHObjectProperties
+WM_INITMENUPOPUP
+WM_DRAWITEM
+WM_MEASUREITEM
+WM_MENUCHAR
+WM_CANCELMODE

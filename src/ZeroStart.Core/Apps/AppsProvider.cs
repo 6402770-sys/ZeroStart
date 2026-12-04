@@ -1,5 +1,7 @@
+using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Shell;
 using ZeroStart.Core.Shortcuts;
 
 namespace ZeroStart.Core.Apps;
@@ -25,10 +27,15 @@ public sealed class AppsProvider : ISearchProvider
     private readonly SettingsStore? _settings;
     private readonly ISettingsLauncher? _settingsLauncher;
     private readonly ShortcutMap _map;
+    private readonly IShellItemActions? _shell;
+    private readonly IClipboardWriter? _clipboard;
 
     public AppsProvider(IAppCatalog catalog, IAppLauncher launcher, SettingsStore? settings = null,
-        ISettingsLauncher? settingsLauncher = null, ShortcutMap? map = null)
+        ISettingsLauncher? settingsLauncher = null, ShortcutMap? map = null,
+        IShellItemActions? shell = null, IClipboardWriter? clipboard = null)
     {
+        _shell = shell;
+        _clipboard = clipboard;
         _settingsLauncher = settingsLauncher;
         _map = map ?? ShortcutMap.Default;
         _catalog = catalog;
@@ -71,21 +78,24 @@ public sealed class AppsProvider : ISearchProvider
             var (app, score) = hits[i];
             string category = overrides is not null && overrides.TryGetValue(app.Id, out var c) && !string.IsNullOrWhiteSpace(c)
                 ? c : app.Category;
-            list.Add(new SearchResult(app.Id, app.Name, category, app.Icon, SectionName, score, BuildActions(app, _launcher, _settingsLauncher, _map)));
+            list.Add(new SearchResult(app.Id, app.Name, category, app.Icon, SectionName, score, BuildActions(app, _launcher, _settingsLauncher, _map, _shell, _clipboard)));
         }
         return new(list);
     }
 
     /// <summary>
-    /// Acciones de una app: Abrir (Enter), Ejecutar como administrador (Ctrl+Shift+Enter) y Abrir ubicación (Ctrl+O)
-    /// solo Win32 con exe conocido, Desinstalar (abre Configuración). Las usa también la vista Inicio.
-    /// Con <paramref name="settingsLauncher"/> suma "Mover a categoría…" (Ctrl+M): abre la configuración con la app seleccionada.
+    /// Acciones de una app, en grupos como el menú contextual de Windows: Abrir (Enter), Ejecutar como administrador
+    /// (Ctrl+Shift+Enter) y Abrir ubicación del archivo (Ctrl+O) solo Win32 con exe conocido | Mover a categoría… (Ctrl+M)
+    /// (la VM suma Anclar/Desanclar acá) | Copiar como ruta de acceso, Crear acceso directo (Win32 con <paramref name="shell"/>) y
+    /// Desinstalar (abre Configuración) | Propiedades y Mostrar más opciones (Win32 con <paramref name="shell"/>, sobre el .lnk).
+    /// Las usa también la vista Inicio. Las apps de la Store (MSIX) solo tienen las de siempre.
     /// </summary>
     public static IReadOnlyList<ResultAction> BuildActions(AppEntry app, IAppLauncher launcher,
-        ISettingsLauncher? settingsLauncher = null, ShortcutMap? map = null)
+        ISettingsLauncher? settingsLauncher = null, ShortcutMap? map = null,
+        IShellItemActions? shell = null, IClipboardWriter? clipboard = null)
     {
         map ??= ShortcutMap.Default;
-        var actions = new List<ResultAction>(4)
+        var actions = new List<ResultAction>(8)
         {
             new("Abrir", null, _ => launcher.LaunchAsync(app)),
         };
@@ -98,9 +108,47 @@ public sealed class AppsProvider : ISearchProvider
         }
         if (settingsLauncher is not null)
             actions.Add(new("Mover a categoría…", map.For(ShortcutIds.AppMoveCategory),
-                _ => { settingsLauncher.Open(SettingsPage.Apps, app.Id); return Task.CompletedTask; }));
+                _ => { settingsLauncher.Open(SettingsPage.Apps, app.Id); return Task.CompletedTask; }, Group: 1));
+
+        bool shellItems = shell is not null && !app.IsPackaged;
+        if (shellItems)
+        {
+            // Ruta de acceso: el exe de destino; si no se conoce, la del .lnk del Menú Inicio (se busca al ejecutar).
+            actions.Add(new("Copiar como ruta de acceso", map.Optional(ShortcutIds.CopyExtra), async _ =>
+            {
+                string? path = app.HasTargetFile ? app.TargetPath : await Task.Run(() => shell!.FindStartMenuLink(app.Name));
+                if (path is not null && clipboard is not null) await clipboard.SetTextAsync(path);
+            }, Group: 2));
+            actions.Add(new("Crear acceso directo", map.Optional(ShortcutIds.FileCreateShortcut), async ctx =>
+            {
+                string? target = app.HasTargetFile ? app.TargetPath : await Task.Run(() => shell!.FindStartMenuLink(app.Name));
+                if (target is null) { ctx.Host?.Notify("No se encontró el programa para crear el acceso directo."); return; }
+                try
+                {
+                    await shell!.CreateDesktopShortcutAsync(target, app.Name).ConfigureAwait(false);
+                    ctx.Host?.Notify("Acceso directo creado en el Escritorio.");
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    ctx.Host?.Notify($"No se pudo crear el acceso directo ({ex.Message.TrimEnd('.', ' ')}).");
+                }
+            }, Group: 2, After: AfterAction.Stay));
+        }
         // Destructive: en MSIX queda segunda (Ctrl+Enter), así pide confirmación en vez de ejecutarse directo.
-        actions.Add(new("Desinstalar", null, _ => launcher.UninstallAsync(app), Destructive: true));
+        actions.Add(new("Desinstalar", null, _ => launcher.UninstallAsync(app), Destructive: true, Group: 2));
+        if (shellItems)
+        {
+            // Propiedades y menú real sobre el .lnk del Menú Inicio (si no hay, sobre el exe de destino).
+            Task<string?> Link() => Task.Run(() => shell!.FindStartMenuLink(app.Name) ?? (app.HasTargetFile ? app.TargetPath : null));
+            actions.Add(new("Propiedades", map.Optional(ShortcutIds.FileProperties), async _ =>
+            {
+                if (await Link() is { } p) await shell!.ShowPropertiesAsync(p);
+            }, Group: 3));
+            actions.Add(new("Mostrar más opciones", map.Optional(ShortcutIds.FileMoreOptions), async ctx =>
+            {
+                if (ctx.Host is { } host && await Link() is { } p) await host.ShowShellMenuAsync(p);
+            }, Group: 3, After: AfterAction.Stay));
+        }
         return actions;
     }
 }

@@ -5,9 +5,11 @@ using ZeroStart.App.Visuals;
 using ZeroStart.Core.Apps;
 using ZeroStart.Core.Clipboard;
 using ZeroStart.Core.Commands;
+using ZeroStart.Core.Files;
 using ZeroStart.Core.Home;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Settings;
+using ZeroStart.Core.Shell;
 using ZeroStart.Core.Shortcuts;
 using ZeroStart.Core.Snippets;
 using ZeroStart.Platform.Identity;
@@ -17,9 +19,9 @@ namespace ZeroStart.App.ViewModels;
 
 public enum HomeZone { Search, Pinned, Recents, Categories, CategoryGrid }
 
-public enum PanelMode { None, Actions, Power }
+public enum PanelMode { None, Actions, Power, Rename }
 
-public sealed partial class LauncherViewModel : ObservableObject
+public sealed partial class LauncherViewModel : ObservableObject, IActionHost
 {
     private const int GridColumns = 6;
     private const int MaxPinned = 12;
@@ -34,6 +36,9 @@ public sealed partial class LauncherViewModel : ObservableObject
     private readonly IAppLauncher _launcher;
     private readonly ISettingsLauncher _settingsLauncher;
     private readonly ShortcutMap _map;
+    private readonly IShellItemActions _shell;
+    private readonly IClipboardWriter _clipboard;
+    private readonly FileActions _fileActions;
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
     private CancellationTokenSource? _searchCts;
     private bool _shown;
@@ -46,8 +51,11 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     public LauncherViewModel(BackendLoader backend, IAppCatalog catalog, SettingsStore settings,
         IPowerCommands power, IAppLauncher launcher, ISettingsLauncher settingsLauncher, ShortcutMap map,
-        AppearanceService appearance)
+        AppearanceService appearance, IShellItemActions shell, IClipboardWriter clipboard, FileActions fileActions)
     {
+        _shell = shell;
+        _clipboard = clipboard;
+        _fileActions = fileActions;
         _settingsLauncher = settingsLauncher;
         _appearance = appearance;
         _map = map;
@@ -108,6 +116,10 @@ public sealed partial class LauncherViewModel : ObservableObject
     [ObservableProperty] private string _panelFilter = "";
     [ObservableProperty] private IReadOnlyList<ActionVm> _panelItems = [];
 
+    // Modo "Cambiar nombre" del panel: caja de texto con el nombre actual y el error de validación debajo.
+    [ObservableProperty] private string _renameText = "";
+    [ObservableProperty] private string? _renameError;
+
     // Inicio: saludo, chips de prefijos, anclados o sugeridos, color de la categoría abierta.
     [ObservableProperty] private string _greetingText = "";
     [ObservableProperty] private string _dateText = "";
@@ -159,9 +171,18 @@ public sealed partial class LauncherViewModel : ObservableObject
     public string PinLimitText => $"Llegaste al máximo de {MaxPinned}. Desanclá una para sumar otra.";
     public bool IsPanelOpen => PanelMode != PanelMode.None;
     public bool PanelShowFilter => PanelMode == PanelMode.Actions;
-    public string PanelTitle => PanelMode == PanelMode.Power ? "Energía" : "Acciones";
+    public bool PanelShowList => PanelMode is PanelMode.Actions or PanelMode.Power;
+    public bool PanelShowRename => PanelMode == PanelMode.Rename;
+    public string PanelTitle => PanelMode switch { PanelMode.Power => "Energía", PanelMode.Rename => "Cambiar nombre", _ => "Acciones" };
     /// <summary>Chip del atajo del panel de acciones (el efectivo, p. ej. "Ctrl K").</summary>
     public string ActionsChip => ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherActions)) ?? "";
+    /// <summary>Aviso corto (2 s) que reemplaza a los atajos del footer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FooterText))]
+    private string? _notice;
+
+    public string FooterText => Notice ?? HintsText;
+
     public string HintsText => IsPinMode
         ? "↑↓ Mover  ·  ↵ Anclar/Desanclar  ·  Esc Volver"
         : IsResultsMode
@@ -208,10 +229,19 @@ public sealed partial class LauncherViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsPanelOpen));
         OnPropertyChanged(nameof(PanelShowFilter));
+        OnPropertyChanged(nameof(PanelShowList));
+        OnPropertyChanged(nameof(PanelShowRename));
         OnPropertyChanged(nameof(PanelTitle));
     }
 
     partial void OnIsResultsModeChanged(bool value) => OnPropertyChanged(nameof(HintsText));
+
+    // El footer muestra HintsText salvo que haya un aviso: avisar a FooterText cada vez que cambian los atajos.
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName == nameof(HintsText)) base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(FooterText)));
+    }
 
     // --- Mostrar / ocultar -------------------------------------------------------------------------------------
 
@@ -272,6 +302,10 @@ public sealed partial class LauncherViewModel : ObservableObject
         PinHasNoResults = false;
         CancelConfirm();
         _searchCts?.Cancel();
+        _noticeTimer?.Stop();
+        Notice = null;
+        _renameAction = null;
+        RenameError = null;
         PanelMode = PanelMode.None;
         PanelFilter = "";
         PanelItems = _panelAll = [];
@@ -368,22 +402,36 @@ public sealed partial class LauncherViewModel : ObservableObject
     private List<ActionVm> BuildActions(SearchResult r)
     {
         var list = new List<ActionVm>(r.Actions.Count + 1);
+        // Ctrl+Enter: la acción marcada como secundaria o, si ninguna, la segunda.
+        int secondary = SecondaryIndex(r);
         for (int i = 0; i < r.Actions.Count; i++)
         {
             var a = r.Actions[i];
-            string? chip = i == 0 ? "↵" : ActionVm.FormatShortcut(a.Shortcut) ?? (i == 1 ? ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherSecondary)) : null);
-            list.Add(new ActionVm(r.Id, r.Section, a.Title, chip, a.Execute, a.Destructive, false, a.Shortcut));
+            string? chip = i == 0 ? "↵" : ActionVm.FormatShortcut(a.Shortcut) ?? (i == secondary ? ActionVm.FormatShortcut(_map.For(ShortcutIds.LauncherSecondary)) : null);
+            list.Add(new ActionVm(r.Id, r.Section, a.Title, chip, a.Execute, a.Destructive, false, a.Shortcut, a.Group, a.After, a.Edit, i == secondary));
         }
         if (r.Id.StartsWith("app:", StringComparison.Ordinal))
         {
             var pinned = _settings.Current.Pinned;
             bool isPinned = pinned.Contains(r.Id);
             if (isPinned || pinned.Count < MaxPinned)
+            {
                 // Única fuente de Anclar/Desanclar (el provider de apps no lo agrega: también aplica a la vista Inicio).
-                list.Add(new ActionVm(null, null, isPinned ? "Desanclar" : "Anclar", ActionVm.FormatShortcut(_map.For(ShortcutIds.ItemPin)),
-                    _ => { TogglePin(r.Id); return Task.CompletedTask; }, false, true, _map.For(ShortcutIds.ItemPin)));
+                // Va en el grupo 1, antes de "Mover a categoría…" (o del primer grupo posterior al de Abrir).
+                int at = list.FindIndex(x => x.Group > 0);
+                if (at < 0) at = list.Count;
+                list.Insert(at, new ActionVm(null, null, isPinned ? "Desanclar" : "Anclar", ActionVm.FormatShortcut(_map.For(ShortcutIds.ItemPin)),
+                    _ => { TogglePin(r.Id); return Task.CompletedTask; }, false, true, _map.For(ShortcutIds.ItemPin), group: 1));
+            }
         }
         return list;
+    }
+
+    private static int SecondaryIndex(SearchResult r)
+    {
+        for (int i = 0; i < r.Actions.Count; i++)
+            if (r.Actions[i].Secondary) return i;
+        return 1;
     }
 
     private void Select(ItemRowVm? item)
@@ -732,7 +780,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     // --- Activación y acciones ---------------------------------------------------------------------------------
 
     private SearchResult MakeAppResult(AppEntry app) => new(app.Id, app.Name, app.Category, app.Icon, "Apps", 1.0,
-        AppsProvider.BuildActions(app, _launcher, _settingsLauncher, _map));
+        AppsProvider.BuildActions(app, _launcher, _settingsLauncher, _map, _shell, _clipboard));
 
     /// <summary>Enter (secondary=false) o Ctrl+Enter (secondary=true).</summary>
     public void ActivateSelected(bool secondary)
@@ -745,9 +793,10 @@ public sealed partial class LauncherViewModel : ObservableObject
         if (IsResultsMode)
         {
             if (SelectedItem is not { } item) return;
-            int idx = secondary ? 1 : 0;
-            int real = item.Result.Actions.Count;
-            if (idx < real) RunAction(item.Actions[idx]);
+            // Con una acción esperando confirmación (Eliminar por atajo), Enter la confirma.
+            if (!secondary && _confirming is { } pending) { RunAction(pending); return; }
+            if (!secondary) { if (item.Actions.Count > 0) RunAction(item.Actions[0]); return; }
+            if (item.Actions.FirstOrDefault(x => x.Secondary) is { } second) RunAction(second);
             return;
         }
         if (secondary) return;
@@ -803,6 +852,7 @@ public sealed partial class LauncherViewModel : ObservableObject
     /// <summary>Registra frecuencia, oculta la ventana y recién ahí ejecuta.</summary>
     public void RunAction(ActionVm a)
     {
+        if (a.Edit is not null) { BeginRename(a); return; }
         if (NeedsConfirmation(a)) return;
         RunConfirmed(a);
     }
@@ -855,6 +905,12 @@ public sealed partial class LauncherViewModel : ObservableObject
 
     private void RunConfirmed(ActionVm a)
     {
+        // Las que se quedan abiertas (avisos, menú real de Windows, eliminar) no cuentan como uso del elemento.
+        if (a.After != AfterAction.Hide)
+        {
+            _ = ExecuteSafe(a, then: a.After == AfterAction.Refresh ? RefreshAfterAction : null);
+            return;
+        }
         if (a.ResultId is { } id && a.Section != SearchSections.Calculator && a.Section != ClipboardProvider.SectionName
             && a.Section != SnippetsProvider.SectionName)
         {
@@ -867,16 +923,36 @@ public sealed partial class LauncherViewModel : ObservableObject
         _ = ExecuteSafe(a);
     }
 
-    private static async Task ExecuteSafe(ActionVm a)
+    private async Task ExecuteSafe(ActionVm a, Action? then = null)
     {
-        try { await a.Execute(new ActionContext()); }
+        try
+        {
+            await a.Execute(new ActionContext(this));
+            then?.Invoke();
+        }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Acción '{a.Title}': {ex}"); }
+    }
+
+    /// <summary>Tras renombrar o eliminar: vuelve a buscar con el mismo texto o rearma el Inicio (recientes).</summary>
+    private void RefreshAfterAction()
+    {
+        if (!_shown) return;
+        if (IsResultsMode && Text.Length > 0)
+        {
+            _searchCts?.Cancel();
+            var cts = _searchCts = new CancellationTokenSource();
+            _ = SearchAsync(Text, cts.Token);
+        }
+        else RefreshHome();
     }
 
     /// <summary>Atajos de las acciones del elemento seleccionado (Ctrl+Shift+Enter, Ctrl+O...).</summary>
     public bool TryRunShortcut(Key key, ModifierKeys mods)
     {
-        if (mods == ModifierKeys.None && key != Key.Enter) return false;
+        bool functionKey = key is >= Key.F1 and <= Key.F24;
+        if (mods == ModifierKeys.None && key != Key.Enter && !functionKey) return false;
+        // Una acción destructiva esperando confirmación: Enter la ejecuta (en vez de la acción por defecto).
+        if (key == Key.Enter && mods == ModifierKeys.None && _confirming is { } pending) { RunAction(pending); return true; }
         var actions = CurrentActions();
         foreach (var a in actions)
         {
@@ -889,7 +965,24 @@ public sealed partial class LauncherViewModel : ObservableObject
     {
         if (IsPinMode) return SelectedPinRow?.App is { } pa ? BuildActions(MakeAppResult(pa)) : [];
         if (IsResultsMode) return SelectedItem?.Actions ?? [];
-        return CurrentHomeApp() is { } app ? BuildActions(MakeAppResult(app)) : [];
+        if (CurrentHomeApp() is { } app) return BuildActions(MakeAppResult(app));
+        if (ActiveZone == HomeZone.Recents && Recents.Count > Sel && Recents[Sel].File is { } file) return RecentFileActions(file);
+        return [];
+    }
+
+    /// <summary>
+    /// Acciones de un archivo reciente de Windows (el .lnk de Recent): las del archivo de destino, como en los resultados. Si el
+    /// destino no se resuelve o ya no existe, no hay panel (Enter igual abre el .lnk).
+    /// </summary>
+    private IReadOnlyList<ActionVm> RecentFileActions(RecentFile file)
+    {
+        string? target = _shell.ResolveLinkTarget(file.LnkPath);
+        if (string.IsNullOrEmpty(target)) return [];
+        bool isDir = System.IO.Directory.Exists(target);
+        if (!isDir && !System.IO.File.Exists(target)) return [];
+        var actions = _fileActions.Build(target, isDir);
+        string id = FilesProvider.IdPrefix + target;
+        return BuildActions(new SearchResult(id, System.IO.Path.GetFileName(target), null, IconRef.FromPath(target), FilesProvider.SectionName, 1.0, actions));
     }
 
     private AppEntry? CurrentHomeApp() => ActiveZone switch
@@ -1099,6 +1192,8 @@ public sealed partial class LauncherViewModel : ObservableObject
     public void ClosePanel()
     {
         CancelConfirm();
+        _renameAction = null;
+        RenameError = null;
         PanelMode = PanelMode.None;
         PanelItems = _panelAll = [];
     }
@@ -1113,8 +1208,14 @@ public sealed partial class LauncherViewModel : ObservableObject
             : _panelAll.Where(a => a.Title.Contains(f, StringComparison.CurrentCultureIgnoreCase)).ToList();
         foreach (var a in _panelAll) a.IsSelected = false;
         if (items.Count > 0) items[0].IsSelected = true;
+        // Línea fina entre grupos: solo donde cambia el grupo en la lista que se ve (con el filtro, sin separadores sueltos).
+        for (int i = 0; i < items.Count; i++) items[i].StartsGroup = i > 0 && items[i - 1].Group != items[i].Group;
         PanelItems = items;
+        PanelSelectionChanged?.Invoke();
     }
+
+    /// <summary>La selección del panel cambió con las flechas (la ventana la hace visible si el panel scrollea).</summary>
+    public event Action? PanelSelectionChanged;
 
     public void MovePanel(int delta)
     {
@@ -1126,6 +1227,7 @@ public sealed partial class LauncherViewModel : ObservableObject
         CancelConfirm();
         if (cur >= 0) items[cur].IsSelected = false;
         items[next].IsSelected = true;
+        PanelSelectionChanged?.Invoke();
     }
 
     public void SelectPanelItem(ActionVm a)
@@ -1143,10 +1245,102 @@ public sealed partial class LauncherViewModel : ObservableObject
     /// <summary>Ejecuta una acción del panel; las destructivas piden una segunda pulsación sin cerrar el panel.</summary>
     public void RunPanelItem(ActionVm a)
     {
+        if (a.Edit is not null) { BeginRename(a); return; } // el panel pasa al modo de edición, no se cierra
         if (NeedsConfirmation(a)) return;
         ClosePanel();
         RunConfirmed(a);
     }
+
+    // --- Cambiar nombre (modo del panel) -------------------------------------------------------------------------
+
+    private ActionVm? _renameAction;
+
+    /// <summary>Texto seleccionado al entrar al modo (nombre sin extensión): la ventana lo aplica a la caja.</summary>
+    public (int Start, int Length) RenameSelection { get; private set; }
+
+    /// <summary>Entra al modo de edición del panel (si estaba cerrado, lo abre).</summary>
+    private void BeginRename(ActionVm a)
+    {
+        if (a.Edit is not { } edit) return;
+        CancelConfirm();
+        _renameAction = a;
+        RenameError = null;
+        RenameSelection = (edit.SelectStart, edit.SelectLength);
+        RenameText = edit.Text;
+        PanelItems = [];
+        PanelMode = PanelMode.Rename;
+    }
+
+    /// <summary>Esc en la caja: vuelve a la lista de acciones.</summary>
+    public void CancelRename()
+    {
+        if (PanelMode != PanelMode.Rename) return;
+        _renameAction = null;
+        RenameError = null;
+        PanelMode = PanelMode.Actions;
+        // Las acciones del elemento siguen siendo las de la selección actual.
+        _panelAll = CurrentActions();
+        PanelFilter = "";
+        ApplyPanelFilter();
+    }
+
+    private int _renaming;
+
+    /// <summary>Enter en la caja: valida y renombra; si falla, el error queda debajo de la caja y no se cierra.</summary>
+    public async Task CommitRenameAsync()
+    {
+        if (_renameAction?.Edit is not { } edit || Interlocked.Exchange(ref _renaming, 1) == 1) return;
+        try
+        {
+            string? error = await edit.Commit(RenameText.Trim());
+            if (PanelMode != PanelMode.Rename) return;
+            if (error is not null) { RenameError = error; return; }
+            var action = _renameAction;
+            ClosePanel();
+            if (action?.After == AfterAction.Refresh) RefreshAfterAction();
+        }
+        catch (Exception ex)
+        {
+            RenameError = $"No se pudo cambiar el nombre ({ex.Message.TrimEnd('.', ' ')}).";
+        }
+        finally { Interlocked.Exchange(ref _renaming, 0); }
+    }
+
+    partial void OnRenameTextChanged(string value)
+    {
+        if (RenameError is not null) RenameError = null; // al tipear, el error anterior ya no vale
+    }
+
+    // --- IActionHost: avisos y menú real de Windows ---------------------------------------------------------------
+
+    private DispatcherTimer? _noticeTimer;
+
+    /// <summary>Aviso corto en el footer por 2 s (un solo disparo, solo con la ventana visible).</summary>
+    public void Notify(string message)
+    {
+        void Show()
+        {
+            if (!_shown) return;
+            Notice = message;
+            _noticeTimer ??= CreateNoticeTimer();
+            _noticeTimer.Stop();
+            _noticeTimer.Start();
+        }
+        if (_ui is null || SynchronizationContext.Current == _ui) Show();
+        else _ui.Post(_ => Show(), null);
+    }
+
+    private DispatcherTimer CreateNoticeTimer()
+    {
+        var t = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
+        t.Tick += (_, _) => { t.Stop(); Notice = null; };
+        return t;
+    }
+
+    /// <summary>La ventana lo implementa: muestra el menú real en el hilo UI y devuelve si se eligió un comando.</summary>
+    public Func<string, Task<bool>>? ShellMenuHandler { get; set; }
+
+    public Task<bool> ShowShellMenuAsync(string path) => ShellMenuHandler?.Invoke(path) ?? Task.FromResult(false);
 
     /// <summary>El usuario tipeó con el foco en una grilla: el foco vuelve a la búsqueda.</summary>
     public void FocusSearchZone()

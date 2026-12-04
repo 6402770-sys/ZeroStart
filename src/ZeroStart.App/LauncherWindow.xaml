@@ -439,6 +439,10 @@
         </DataTemplate>
 
         <DataTemplate x:Key="PanelActionTemplate" DataType="{x:Type vm:ActionVm}">
+          <StackPanel>
+            <!-- Línea fina entre grupos de acciones (como el menú contextual de Windows 11) -->
+            <Border Height="1" Margin="0,4" Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                    Visibility="{Binding StartsGroup, Converter={StaticResource BoolVis}}" />
             <vs:SelectableSurface Height="32" CornerRadius="6" IsSelected="{Binding IsSelected}" HoverBrushKey="SubtleFillColorSecondaryBrush" MouseMove="PanelItem_MouseMove" MouseLeftButtonUp="PanelItem_MouseUp">
                 <Grid Margin="10,0">
                     <Grid.ColumnDefinitions>
@@ -461,6 +465,7 @@
                     </Border>
                 </Grid>
             </vs:SelectableSurface>
+          </StackPanel>
         </DataTemplate>
     </Window.Resources>
 
@@ -655,7 +660,10 @@
                 <Border Grid.Column="1" Width="1" Background="{DynamicResource ControlStrokeColorDefaultBrush}"
                         Visibility="{Binding SelectedItem, Converter={StaticResource NotEmpty}}" />
                 <Grid x:Name="DetailHost" Grid.Column="2">
-                <StackPanel Margin="20,20,20,0" DataContext="{Binding SelectedItem}"
+                <!-- Con las acciones de F5c (hasta 12) la lista ya no entra: el detalle scrollea en vez de recortarse -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,0,12" DataContext="{Binding SelectedItem}"
+                              Visibility="{Binding Converter={StaticResource NotEmpty}}">
+                <StackPanel Margin="20,20,20,0"
                             Visibility="{Binding Converter={StaticResource NotEmpty}}">
                     <ic:IconView Width="44" Height="44" Icon="{Binding Icon}" HorizontalAlignment="Left" />
                     <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0" />
@@ -664,6 +672,7 @@
                     <TextBlock Text="Acciones" Style="{StaticResource SectionTitle}" Margin="0,22,0,6" />
                     <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource DetailActionTemplate}" Focusable="False" />
                 </StackPanel>
+                </ScrollViewer>
                 </Grid>
                 <!-- Vista previa (portapapeles): 280 px, padding 12; reemplaza al detalle cuando el resultado la trae -->
                 <Border x:Name="PreviewPanel" Grid.Column="2" Padding="12" Visibility="Collapsed">
@@ -727,7 +736,7 @@
                 </Ellipse>
             </Grid>
             <TextBlock Grid.Column="1" Text="{Binding UserName}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="3" Text="{Binding HintsText}" Style="{StaticResource Muted}" VerticalAlignment="Center"
+            <TextBlock Grid.Column="3" Text="{Binding FooterText}" Style="{StaticResource Muted}" VerticalAlignment="Center"
                        Margin="0,0,10,0" />
             <Button Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Configuración"
                     Click="Settings_Click" />
@@ -743,15 +752,37 @@
                     CornerRadius="8" BorderThickness="1" Padding="6"
                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                     Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}">
-                <StackPanel>
+                <!-- Grid (no StackPanel): la lista recibe el alto que queda y scrollea si las acciones no entran -->
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
                     <TextBlock Text="{Binding PanelTitle}" Style="{StaticResource SectionTitle}" Margin="6,4,0,6" />
-                    <Grid Visibility="{Binding PanelShowFilter, Converter={StaticResource BoolVis}}" Margin="0,0,0,4">
+                    <Grid Grid.Row="1" Visibility="{Binding PanelShowFilter, Converter={StaticResource BoolVis}}" Margin="0,0,0,4">
                         <TextBox x:Name="PanelFilterBox" Style="{StaticResource PlainTextBox}" FontSize="13" Margin="6,2,6,8"
                                  Tag="Filtrar acciones…" Text="{Binding PanelFilter, UpdateSourceTrigger=PropertyChanged}" />
                         <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource ControlStrokeColorDefaultBrush}" />
                     </Grid>
-                    <ItemsControl ItemsSource="{Binding PanelItems}" ItemTemplate="{StaticResource PanelActionTemplate}" Focusable="False" />
-                </StackPanel>
+                    <!-- Modo Cambiar nombre: caja con el nombre actual y el error debajo -->
+                    <StackPanel Grid.Row="2" Visibility="{Binding PanelShowRename, Converter={StaticResource BoolVis}}" Margin="0,0,0,4">
+                        <Grid>
+                            <TextBox x:Name="RenameBox" Style="{StaticResource PlainTextBox}" FontSize="13" Margin="6,2,6,8"
+                                     Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}" />
+                            <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                        </Grid>
+                        <TextBlock Text="{Binding RenameError}" FontSize="12" TextWrapping="Wrap" Margin="8,2,8,6"
+                                   Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                   Visibility="{Binding RenameError, Converter={StaticResource NotEmpty}}" />
+                        <TextBlock Text="Enter confirma  ·  Esc vuelve" Style="{StaticResource Muted}" Margin="8,0,8,4" />
+                    </StackPanel>
+                    <ScrollViewer x:Name="PanelScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto" Focusable="False"
+                                  Visibility="{Binding PanelShowList, Converter={StaticResource BoolVis}}">
+                        <ItemsControl x:Name="PanelList" ItemsSource="{Binding PanelItems}" ItemTemplate="{StaticResource PanelActionTemplate}" Focusable="False" />
+                    </ScrollViewer>
+                </Grid>
             </Border>
         </Grid>
     </Grid>

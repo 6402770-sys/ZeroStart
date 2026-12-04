@@ -169,3 +169,12 @@ src/ZeroStart.Core/Commands/ISystemAnimations.cs — ISystemAnimations (Enabled,
 src/ZeroStart.Platform/Accessibility/SystemAnimations.cs — ISystemAnimations con SystemParametersInfo (SPI_GET/SETCLIENTAREAANIMATION)
 src/ZeroStart.App/SystemAnimationState.cs — estado de animaciones de Windows para la UI (lo lee Motion; Changed); en Debug ZS_FAKE_NOANIM=1 simula apagadas sin tocar Windows
 tests/ZeroStart.Core.Tests/Commands/WindowsSettingsCatalogTests.cs — catálogo (ids únicos, URIs, alias) y ranking global (accesibilidad, efectos visuales, vpn…; apps no tapadas)
+src/ZeroStart.Core/Shell/IShellItemActions.cs — IShellItemActions: copiar/cortar (CF_HDROP), acceso directo en el Escritorio, papelera, Propiedades, Anclar a Acceso rápido, resolver .lnk, buscar el .lnk del Menú Inicio, wt.exe disponible
+src/ZeroStart.Core/Files/FileActions.cs — única fuente de las acciones de un archivo o carpeta, en orden y grupos del menú contextual de Windows 11 (Abrir … Mostrar más opciones); también las de los archivos recientes
+src/ZeroStart.Core/Files/FileRename.cs — Cambiar nombre: ValidateName (mensajes en español), NameSelection (nombre sin extensión) y Apply (mover con System.IO)
+src/ZeroStart.Core/Files/FileIndexEdits.cs — actualiza files.db al cambiar nombre o eliminar (incluye hijos de una carpeta); best effort
+src/ZeroStart.Platform/Shell/ShellItemActions.cs — IShellItemActions: portapapeles (+ Preferred DropEffect), IShellLink, IFileOperation a la papelera sin diálogos, SHObjectProperties (+ trae el diálogo al frente), verbo pintohome
+src/ZeroStart.Platform/Shell/ShellContextMenu.cs — "Mostrar más opciones": IContextMenu real (GetUIObjectOf, QueryContextMenu, TrackPopupMenuEx RETURNCMD, owner-draw por IContextMenu2/3) en el hilo UI
+tests/ZeroStart.Core.Tests/Files/FileActionsTests.cs — listas de acciones por tipo (orden, grupos, atajos, extensiones), validación y aplicación de Cambiar nombre, índice
+tests/ZeroStart.Core.Tests/Files/FakeShell.cs — IShellItemActions falso para tests
+tests/ZeroStart.Core.Tests/Apps/AppActionsTests.cs — acciones de apps (Win32 vs Store): Copiar ruta, Crear acceso directo, Propiedades, Mostrar más opciones

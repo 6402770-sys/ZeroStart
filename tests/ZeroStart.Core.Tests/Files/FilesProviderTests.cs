@@ -159,10 +159,12 @@ public sealed class FilesProviderTests : FilesTestBase
         mine.Icon.Should().Be(IconRef.FromPath(inProfile));
         r.Single(x => x.Id.StartsWith("file:D:")).Subtitle.Should().Be(@"D:\data");
 
-        mine.Actions.Select(a => a.Title).Should().Equal("Abrir", "Abrir ubicación", "Copiar ruta", "Abrir con…");
+        // Sin acciones nativas (IShellItemActions): las que no las necesitan, en el orden del menú de Windows.
+        mine.Actions.Select(a => a.Title).Should().Equal("Abrir", "Abrir con…", "Abrir ubicación del archivo", "Editar en el Bloc de notas",
+            "Copiar como ruta de acceso", "Cambiar nombre");
         mine.Actions[0].Shortcut.Should().Be(new Shortcut(false, false, false, "Enter"));
-        mine.Actions[1].Shortcut.Should().Be(new Shortcut(true, false, false, "O"));
-        mine.Actions[2].Shortcut.Should().Be(new Shortcut(true, true, false, "C"));
+        mine.Actions.Single(a => a.Title == "Abrir ubicación del archivo").Shortcut.Should().Be(new Shortcut(true, false, false, "O"));
+        mine.Actions.Single(a => a.Title == "Copiar como ruta de acceso").Shortcut.Should().Be(new Shortcut(true, true, false, "C"));
     }
 
     [Fact]
@@ -172,10 +174,8 @@ public sealed class FilesProviderTests : FilesTestBase
         InsertRow(path);
         var res = (await Run(Global("report one")))[0];
 
-        await res.Actions[0].Execute(new ActionContext());
-        await res.Actions[1].Execute(new ActionContext());
-        await res.Actions[2].Execute(new ActionContext());
-        await res.Actions[3].Execute(new ActionContext());
+        foreach (var title in new[] { "Abrir", "Abrir ubicación del archivo", "Abrir con…", "Copiar como ruta de acceso" })
+            await res.Actions.Single(a => a.Title == title).Execute(new ActionContext());
 
         _started.Should().HaveCount(3);
         _started[0].FileName.Should().Be(path);
