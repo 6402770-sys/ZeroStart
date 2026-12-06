@@ -90,34 +90,76 @@ public partial class LauncherWindow : Window
         PanelCard.Effect = kind == BackdropKind.Solid ? null : PanelShadow;
     }
 
+    // Pedidos de mostrar sin ancla propia (tecla Win, atajo, pipe "show"): antes de mostrar se le pregunta a ZeroBar dónde está el botón
+    // Zero (ZeroBarClient, ≤ 50 ms, fuera del hilo de UI). Todo corre en el hilo de UI; _showVersion sube con cada pedido nuevo, con cada
+    // cancelación y con cada ShowLauncher, así que una consulta que vuelve tarde y ya no es la última no muestra nada.
+    private int _showVersion;
+    private bool _showPending; // hay una consulta en curso: la ventana todavía no es visible
+
     public void Toggle()
     {
-        if (IsVisible) Hide();
+        // Otra orden de alternar con la consulta en curso (otro toque de Win): el segundo toque cancela la apertura pendiente.
+        if (_showPending) CancelPendingShow();
+        else if (IsVisible) Hide();
         // Un clic en el tray desactiva la ventana (se oculta) y después llama a Toggle: no reabrir.
-        else if (Environment.TickCount64 - _lastAutoHideTicks > 300) { PerfLog.MarkShowRequest(); ShowLauncher(); }
+        else if (Environment.TickCount64 - _lastAutoHideTicks > 300) { PerfLog.MarkShowRequest(); ShowResolvingAnchor(); }
     }
 
     /// <summary>Solo muestra (no alterna): lo usa la segunda instancia vía pipe.</summary>
     public void ShowFromPipe()
     {
         if (IsVisible) ForegroundWindow.ForceForeground(_hwnd);
-        else ShowLauncher();
+        else if (!_showPending) ShowResolvingAnchor(); // con una consulta en curso, esa misma ya va a mostrar
     }
 
     /// <summary>Alterna anclada a (x, y) en píxeles físicos (botón Zero de ZeroBar); mismo guard de auto-ocultado que <see cref="Toggle"/>.</summary>
     public void ToggleAt(AnchorEdge edge, int x, int y)
     {
-        if (IsVisible) Hide();
+        if (_showPending) CancelPendingShow();
+        else if (IsVisible) Hide();
         else if (Environment.TickCount64 - _lastAutoHideTicks > 300)
         {
-            _lastAnchorEdge = edge;
             PerfLog.MarkShowRequest();
-            ShowLauncher(() => WindowPlacement.PlaceAnchored(_hwnd, Width, Height, edge, x, y, BottomMarginDip), edge == AnchorEdge.Top);
+            ShowAnchored(edge, x, y);
         }
+    }
+
+    private void ShowAnchored(AnchorEdge edge, int x, int y)
+    {
+        _lastAnchorEdge = edge;
+        ShowLauncher(() => WindowPlacement.PlaceAnchored(_hwnd, Width, Height, edge, x, y, BottomMarginDip), edge == AnchorEdge.Top);
+    }
+
+    private void CancelPendingShow()
+    {
+        _showVersion++;
+        _showPending = false;
+    }
+
+    /// <summary>
+    /// Muestra anclada al botón Zero si ZeroBar corre y contesta a tiempo; si no, con la posición por defecto de siempre. Sin ZeroBar
+    /// (pipe inexistente) muestra en el acto, sin salto asíncrono.
+    /// </summary>
+    private void ShowResolvingAnchor()
+    {
+        if (!ZeroBarClient.IsRunning()) { ShowLauncher(); return; }
+        _showPending = true;
+        ShowAfterAnchorQuery(++_showVersion);
+    }
+
+    // async void a propósito: corre en el hilo de UI y una excepción llega al DispatcherUnhandledException como antes (ZeroBarClient no lanza).
+    private async void ShowAfterAnchorQuery(int version)
+    {
+        StartAnchor? anchor = await ZeroBarClient.QueryStartAnchorAsync(); // retoma en el hilo de UI
+        if (version != _showVersion) return; // llegó otra orden (cancelación, toggle-at, otro pedido) mientras se consultaba
+        if (anchor is null) ShowLauncher();
+        else ShowAnchored(anchor.Edge, anchor.X, anchor.Y);
     }
 
     private void ShowLauncher(Action? place = null, bool fromTop = false)
     {
+        _showVersion++; // cualquier consulta pendiente queda obsoleta
+        _showPending = false;
         _previous.Capture(_hwnd); // la ventana que tenía el foco, para pegar de vuelta ahí
         _vm.OnShown();
         _wasSubView = _vm.IsSubView;

@@ -67,6 +67,21 @@ tests/
 
 Dependencias: App → Core y Platform. Platform → Core (para las interfaces). Core no depende de nada de Windows UI.
 
+### Pipes e integración con ZeroBar
+- `ZeroStart.Show` (servidor en ZeroStart, una línea por conexión): `show` (segunda ejecución), `quit` (`--quit`) y
+  `toggle-at bottom|top <x> <y>` (lo manda ZeroBar al hacer clic en su botón Zero: abre anclada a ese punto, en píxeles físicos).
+- `ZeroBar.Control` (servidor en ZeroBar; ZeroStart es solo cliente): ZeroStart escribe `get-start-anchor` y lee una línea,
+  `anchor bottom|top <x> <y>` (el mismo punto que llevaría `toggle-at`) o `none` (la barra no tiene botón Zero). Se hace cuando
+  la launcher se abre sin ancla propia (tecla Windows, atajo alternativo, ayudante elevado, pipe `show`), para que quede en el
+  mismo lugar que con el botón. Reglas: si el pipe no existe (ZeroBar no corre) se abre en el acto, sin consulta; si existe, la
+  consulta (conectar + escribir + leer) tiene un tope total de 50 ms y se hace fuera del hilo de UI; cualquier error, timeout o
+  `none` abre con la posición por defecto de siempre (`DefaultEdge`). `ZS_PERF=1` registra su duración en `perf.log`
+  (`zerobar-anchor <resultado> <ms> ms`); el `first-render` incluye esa espera.
+- Carreras: cada pedido de mostrar sube una versión; solo la última consulta pendiente muestra. Un segundo toque de alternar
+  (otra tecla Win, `toggle-at`) con la consulta en curso cancela la apertura pendiente (alternar = cerrar lo que iba a abrirse);
+  `show` con una consulta en curso no hace nada (esa misma muestra). Cualquier otra apertura invalida las consultas viejas, así
+  la ventana no se abre dos veces ni se reabre después de ocultarse. Se respeta el guard de 300 ms del auto-ocultado.
+
 ### Modelo de búsqueda
 ```csharp
 interface ISearchProvider {

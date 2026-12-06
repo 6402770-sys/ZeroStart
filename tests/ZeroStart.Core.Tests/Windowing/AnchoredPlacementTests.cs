@@ -32,6 +32,45 @@ public sealed class AnchoredPlacementTests
     public void Parse_invalid(string? line)
         => PipeCommand.TryParseToggleAt(line, out _, out _, out _).Should().BeFalse();
 
+    [Theory]
+    [InlineData("anchor bottom 960 1032", AnchorEdge.Bottom, 960, 1032)]
+    [InlineData("anchor top -1500 52", AnchorEdge.Top, -1500, 52)]
+    [InlineData("  ANCHOR   Top +5 -7 \r", AnchorEdge.Top, 5, -7)]
+    public void Reply_anchor(string line, AnchorEdge edge, int x, int y)
+    {
+        PipeCommand.TryParseAnchorReply(line, out var anchor).Should().BeTrue();
+        anchor.Should().Be(new StartAnchor(edge, x, y));
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("  NONE\r")]
+    public void Reply_none_is_valid_without_anchor(string line)
+    {
+        PipeCommand.TryParseAnchorReply(line, out var anchor).Should().BeTrue();
+        anchor.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("anchor")]
+    [InlineData("anchor bottom 10")]
+    [InlineData("anchor left 10 20")]
+    [InlineData("anchor bottom 10.5 20")]
+    [InlineData("anchor bottom 10 abc")]
+    [InlineData("anchor bottom 10 20 30")]
+    [InlineData("anchor bottom 99999999999 20")]
+    [InlineData("none 1")]
+    [InlineData("toggle-at bottom 10 20")]
+    [InlineData("show")]
+    public void Reply_invalid(string? line)
+    {
+        PipeCommand.TryParseAnchorReply(line, out var anchor).Should().BeFalse();
+        anchor.Should().BeNull();
+    }
+
     // Monitor 1920x1080 en el origen; ventana 600x700; gap 12, margen 12.
     private static (int, int) C(int x, int y, AnchorEdge e, int l = 0, int t = 0, int r = 1920, int b = 1080, int w = 600, int h = 700)
         => AnchoredPlacement.Compute(x, y, e, w, h, l, t, r, b, 12, 12);
