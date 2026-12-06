@@ -13,6 +13,9 @@ public static class DesktopBrush
     /// <summary>Pincel congelado compartido: diagonal, acento oscurecido → acento aclarado.</summary>
     public static Brush Instance => _instance ??= Create();
 
+    /// <summary>El acento cambió: el próximo <see cref="Instance"/> se recalcula.</summary>
+    public static void Invalidate() => _instance = null;
+
     private static Brush Create()
     {
         var a = ApplicationAccentColorManager.SystemAccent;

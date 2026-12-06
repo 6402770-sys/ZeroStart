@@ -48,6 +48,20 @@ public sealed class AppearanceService
     /// <summary>Algo cambió (tema, fondo o animaciones). Siempre en el hilo UI.</summary>
     public event Action? Changed;
 
+    /// <summary>
+    /// El acento del tema compartido cambió ("#RRGGBB" o "System" = el de Windows). Si es distinto del vigente, reaplica el tema con él
+    /// y avisa por <see cref="Changed"/>. Hilo UI (si no, se reencola).
+    /// </summary>
+    public static void ApplyAccent(string accent)
+    {
+        if (Current is not { } me) { ThemeService.SetAccent(accent); return; }
+        if (!me._ui.CheckAccess()) { me._ui.BeginInvoke(() => ApplyAccent(accent)); return; }
+        if (!ThemeService.SetAccent(accent)) return;
+        me.IsDark = ThemeService.Apply(me._theme);
+        DesktopBrush.Invalidate(); // el escritorio de las vistas previas se calcula del acento
+        me.Changed?.Invoke();
+    }
+
     /// <summary>Se llama en cada guardado de settings (cualquier hilo). Aplica en el hilo UI y avisa si algo cambió.</summary>
     public void Apply(AppSettings s)
     {

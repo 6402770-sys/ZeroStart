@@ -193,3 +193,11 @@ reserva solo arriba en el work area → arriba; solo abajo → abajo; si no se p
 memoria) o abajo. Probado en vivo con el usuario (build de desarrollo en lugar de la instalada, después restaurada): clic en el
 botón Zero y tecla Win, con la barra arriba y abajo. 1019 tests. Falta del lado ZeroStart (T12b de ZeroBar): tema compartido
 `%LOCALAPPDATA%\Zero\theme.json`. La versión instalada (1.0.2) todavía no entiende `toggle-at`: hace falta una release.
+Tema compartido (T12b de ZeroBar, 2026-12-05): `Core/Appearance/ZeroTheme` (copia del de ZeroBar, mismo JSON) + `ThemeSync`
+(decisiones puras) y `App/Settings/ThemeSyncService` (I/O, watcher de `%LOCALAPPDATA%\Zero` con debounce de un tiro de 200 ms).
+Arranque: si `theme.json` es válido, su modo y fondo pasan a los settings antes de elegir el modo de render; si falta, se crea con
+los de ZeroStart y acento `System`. Cambio en ZeroStart → se escribe el archivo (conservando el acento) solo si modo o fondo
+difieren; cambio del archivo → `SettingsStore.Update` solo si difieren (esa dirección nunca escribe), así el eco es un no-op.
+Acento hex del archivo → `ApplicationAccentColorManager.Apply`; `System` → el de Windows. Sin selector de acento en ZeroStart
+(lo tendrá la configuración de ZeroBar). Probado en vivo con el usuario: archivo → ZeroStart y ZeroBar (claro + rojo), y
+Apariencia de ZeroStart → archivo → ZeroBar (oscuro, acento conservado). 1054 tests.

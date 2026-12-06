@@ -201,3 +201,9 @@ src/ZeroStart.Core/Windowing/AnchoredPlacement.cs — AnchorEdge, PipeCommand.Tr
 src/ZeroStart.Core/Windowing/DefaultEdge.cs — DefaultEdge.Choose: borde (Top/Bottom) de la launcher sin ancla según la reserva del work area; fallback al último toggle-at
 tests/ZeroStart.Core.Tests/Windowing/DefaultEdgeTests.cs — los 4 casos de reserva y el fallback
 tests/ZeroStart.Core.Tests/Windowing/AnchoredPlacementTests.cs — parseo de toggle-at y cuenta de la posición anclada
+src/ZeroStart.Core/IO/AtomicFile.cs — escritura atómica (temp + File.Move) y lectura sin BOM; copiado de ZeroBar, lo usa ZeroTheme
+src/ZeroStart.Core/Appearance/ZeroTheme.cs — tema compartido con ZeroBar (`%LOCALAPPDATA%\Zero\theme.json`, AppPaths.ThemeFile): TryRead (Missing/Invalid/Ok), Load/Save atómico que conserva propiedades ajenas, TryNormalizeHexColor
+src/ZeroStart.Core/Appearance/ThemeSync.cs — decisiones puras de la sincronización con theme.json (AtStartup, OnSettingsChanged, OnFileChanged → ThemeSyncPlan); solo escribe donde hay diferencia (anti-bucle)
+src/ZeroStart.App/Settings/ThemeSyncService.cs — I/O de la sincronización: SyncAtStartup (antes del modo de render), Changed → archivo, FileSystemWatcher + debounce 200 ms (timer de un disparo) → settings y acento; IDisposable
+tests/ZeroStart.Core.Tests/Appearance/ZeroThemeTests.cs — tests de lectura/escritura de theme.json (ausente, corrupto, BOM, campos desconocidos, hex)
+tests/ZeroStart.Core.Tests/Appearance/ThemeSyncTests.cs — tests de las decisiones (arranque con/sin archivo, corrupto, cambio desde ZeroStart/archivo, acento conservado, ecos sin bucle)

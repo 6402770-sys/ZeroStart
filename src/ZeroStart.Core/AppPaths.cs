@@ -5,6 +5,13 @@ public static class AppPaths
     public static string Root { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZeroStart");
 
+    /// <summary>Carpeta compartida de la familia Zero (ZeroBar y ZeroStart): <c>%LOCALAPPDATA%\Zero</c>.</summary>
+    public static string SharedRoot { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Zero");
+
+    /// <summary>Tema compartido con ZeroBar (ver <see cref="Appearance.ZeroTheme"/>).</summary>
+    public static string ThemeFile { get; } = Path.Combine(SharedRoot, "theme.json");
+
     public static string SettingsFile { get; } = Path.Combine(Root, "settings.json");
     /// <summary>Datos del usuario (frecencia, portapapeles). Insustituible: se rescata si se corrompe.</summary>
     public static string DatabaseFile { get; } = Path.Combine(Root, "zerostart.db");

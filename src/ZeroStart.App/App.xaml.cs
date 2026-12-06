@@ -82,6 +82,7 @@ public partial class App : Application
         sc.AddSingleton(_ => userDb); // con fábrica: el contenedor lo dispone al salir (cierra la conexión ociosa)
         sc.AddSingleton(_ => new FilesDatabase(AppPaths.FilesDatabaseFile, StorageLog.Write));
         sc.AddSingleton<SettingsStore>();
+        sc.AddSingleton(sp => new ThemeSyncService(sp.GetRequiredService<SettingsStore>(), AppPaths.ThemeFile, Dispatcher)); // IDisposable: el contenedor libera el watcher al salir
         sc.AddSingleton(sp => new ShortcutMap(sp.GetRequiredService<SettingsStore>()));
         sc.AddSingleton<BackendLoader>();
         sc.AddSingleton<IconImageCache>();
@@ -101,6 +102,9 @@ public partial class App : Application
         _services.GetRequiredService<IShellItemActions>();
 
         _services.GetRequiredService<SettingsStore>().Load();
+        // Tema compartido con ZeroBar (theme.json): si es válido manda sobre Tema/Fondo; va ANTES de decidir el modo de render.
+        var themeSync = _services.GetRequiredService<ThemeSyncService>();
+        themeSync.SyncAtStartup();
         var general = _services.GetRequiredService<SettingsStore>().Current.General;
         // Idioma: se fija antes de BackendLoader (arma los proveedores en el pool) y de crear ventanas: los catálogos y el XAML lo leen.
         ZeroStart.Core.Localization.L.Set(ZeroStart.Core.Localization.L.Resolve(general.Language, System.Globalization.CultureInfo.CurrentUICulture));
@@ -115,6 +119,7 @@ public partial class App : Application
         var appearance = _services.GetRequiredService<AppearanceService>();
         ThemeService.Apply(general.Theme); // también en oscuro: genera las variantes del acento de Windows para el tema
         _services.GetRequiredService<SettingsStore>().Changed += appearance.Apply;
+        themeSync.Start(); // después de appearance: el eco de un cambio desde el archivo ya lo encuentra enganchado
         var launcher = _services.GetRequiredService<LauncherWindow>();
         _services.GetRequiredService<TrayService>();
         _services.GetRequiredService<TrimService>();
