@@ -20,7 +20,7 @@ src/ZeroStart.Platform/Windowing/WindowEffects.cs — ApplyBackdrop (Acrílico/M
 src/ZeroStart.Platform/Windowing/MonitorWorkArea.cs — work area/DPI del monitor bajo el cursor y colocación de la ventana
 src/ZeroStart.App/ — WPF (WinExe): composición, ventana, tray
 src/ZeroStart.App/App.xaml(.cs) — arranque: instancia única (mutex), DI, servidor de pipe
-src/ZeroStart.App/PipeServer.cs — pipe "ZeroStart.Show" (cliente y servidor asíncrono): comandos "show" (segunda ejecución) y "quit" (`--quit`, lo usa el instalador)
+src/ZeroStart.App/PipeServer.cs — pipe "ZeroStart.Show" (cliente y servidor asíncrono): comandos "show" (segunda ejecución), "toggle-at bottom|top x y" (ZeroBar) y "quit" (`--quit`, lo usa el instalador)
 src/ZeroStart.App/LauncherWindow.xaml(.cs) — ventana launcher (creada una vez, Show/Hide, Toggle)
 src/ZeroStart.App/TrayService.cs — ícono de bandeja (Mostrar, Configuración, Salir)
 src/ZeroStart.App/TrimService.cs — a los 30 s oculto: GC compactante + trim de working set
@@ -197,3 +197,7 @@ src/ZeroStart.App/ElevatedHookService.cs — política: conecta si ElevatedHook 
 src/ZeroStart.Platform/Input/PipeInfo.cs — PID del servidor de un pipe (GetNamedPipeServerProcessId), lo usa "--quit" para esperar a que la app termine
 installer/ZeroStart.iss — instalador Inno Setup por usuario (%LOCALAPPDATA%\Programs\ZeroStart): cierra la app (--quit + taskkill de copias sueltas), apunta el valor Run al exe instalado, actualiza el ayudante (--update-elevated-hook) y al desinstalar lo quita (--remove-elevated-hook), borra el valor Run y ofrece borrar los datos
 installer/build.ps1 — publica y arma dist\ZeroStart-Setup-<versión>.exe, el zip portable y los .sha256 (versión de Directory.Build.props)
+src/ZeroStart.Core/Windowing/AnchoredPlacement.cs — AnchorEdge, PipeCommand.TryParseToggleAt ("toggle-at bottom|top x y", lo manda ZeroBar) y AnchoredPlacement.Compute (posición anclada + clamp)
+src/ZeroStart.Core/Windowing/DefaultEdge.cs — DefaultEdge.Choose: borde (Top/Bottom) de la launcher sin ancla según la reserva del work area; fallback al último toggle-at
+tests/ZeroStart.Core.Tests/Windowing/DefaultEdgeTests.cs — los 4 casos de reserva y el fallback
+tests/ZeroStart.Core.Tests/Windowing/AnchoredPlacementTests.cs — parseo de toggle-at y cuenta de la posición anclada

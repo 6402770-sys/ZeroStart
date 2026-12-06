@@ -29,7 +29,7 @@ public static class Motion
     // --- Apertura -------------------------------------------------------------------------------------------------
 
     /// <summary>Apertura de la ventana: opacidad 0→1, desplazamiento Y 12→0 y escala 0.985→1 en 180 ms (rebote en el movimiento).</summary>
-    public static void Open(UIElement root, ScaleTransform scale, TranslateTransform shift)
+    public static void Open(UIElement root, ScaleTransform scale, TranslateTransform shift, double fromY = 12)
     {
         if (!ShouldAnimate)
         {
@@ -46,7 +46,7 @@ public static class Motion
         var s = Anim(0.985, 1, 180, Bounce);
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, s);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, s);
-        shift.BeginAnimation(TranslateTransform.YProperty, Anim(12, 0, 180, Bounce));
+        shift.BeginAnimation(TranslateTransform.YProperty, Anim(fromY, 0, 180, Bounce));
     }
 
     // --- Aparición escalonada del Inicio --------------------------------------------------------------------------

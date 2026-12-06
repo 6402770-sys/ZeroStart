@@ -11,6 +11,7 @@ using ZeroStart.App.Visuals;
 using ZeroStart.Core.Appearance;
 using ZeroStart.Core.Search;
 using ZeroStart.Core.Shortcuts;
+using ZeroStart.Core.Windowing;
 using ZeroStart.Platform.Shell;
 using ZeroStart.Platform.Windowing;
 
@@ -29,6 +30,7 @@ public partial class LauncherWindow : Window
     private int _previewVersion;
     private nint _hwnd;
     private long _lastAutoHideTicks;
+    private AnchorEdge? _lastAnchorEdge; // último borde recibido por toggle-at; solo en memoria
     private Point _dragOrigin;
     private TileVm? _dragCandidate;
     private bool _dragged;
@@ -102,19 +104,33 @@ public partial class LauncherWindow : Window
         else ShowLauncher();
     }
 
-    private void ShowLauncher()
+    /// <summary>Alterna anclada a (x, y) en píxeles físicos (botón Zero de ZeroBar); mismo guard de auto-ocultado que <see cref="Toggle"/>.</summary>
+    public void ToggleAt(AnchorEdge edge, int x, int y)
+    {
+        if (IsVisible) Hide();
+        else if (Environment.TickCount64 - _lastAutoHideTicks > 300)
+        {
+            _lastAnchorEdge = edge;
+            PerfLog.MarkShowRequest();
+            ShowLauncher(() => WindowPlacement.PlaceAnchored(_hwnd, Width, Height, edge, x, y, BottomMarginDip), edge == AnchorEdge.Top);
+        }
+    }
+
+    private void ShowLauncher(Action? place = null, bool fromTop = false)
     {
         _previous.Capture(_hwnd); // la ventana que tenía el foco, para pegar de vuelta ahí
         _vm.OnShown();
         _wasSubView = _vm.IsSubView;
-        WindowPlacement.PlaceBottomCenterOnCursorMonitor(_hwnd, Width, Height, BottomMarginDip);
+        if (place is null)
+            fromTop = WindowPlacement.PlaceDefaultOnCursorMonitor(_hwnd, Width, Height, BottomMarginDip, _lastAnchorEdge) == AnchorEdge.Top;
+        else place();
         Show();
         ForegroundWindow.ForceForeground(_hwnd);
         Activate();
         SearchBox.Focus();
         // Apertura (opacidad + desplazamiento + escala) y aparición escalonada del Inicio: ambas por Motion (apagables).
         // El layout se fuerza acá para que los contenedores existan antes del primer frame.
-        Motion.Open(Root, RootScale, RootShift);
+        Motion.Open(Root, RootScale, RootShift, fromTop ? -12 : 12);
         if (Motion.ShouldAnimate)
         {
             HomeView.UpdateLayout();

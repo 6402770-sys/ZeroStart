@@ -124,6 +124,7 @@ public partial class App : Application
         _ = ShowPipe.RunServerAsync(
             () => { PerfLog.MarkShowRequest(); Dispatcher.BeginInvoke(launcher.ShowFromPipe); if (KeyboardHook.Diagnostics) Dispatcher.BeginInvoke(WriteKeyLog); },
             () => Dispatcher.BeginInvoke(() => Shutdown()), // "--quit" del instalador/desinstalador
+            (edge, x, y) => Dispatcher.BeginInvoke(() => launcher.ToggleAt(edge, x, y)), // "toggle-at" de ZeroBar
             _cts.Token);
 
         StartInput(launcher);

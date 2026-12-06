@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using ZeroStart.Core.Windowing;
 using ZeroStart.Platform.Input;
 
 namespace ZeroStart.App;
@@ -54,7 +55,7 @@ public static class ShowPipe
         }
     }
 
-    public static async Task RunServerAsync(Action onShow, Action onQuit, CancellationToken ct)
+    public static async Task RunServerAsync(Action onShow, Action onQuit, Action<AnchorEdge, int, int> onToggleAt, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -67,6 +68,7 @@ public static class ShowPipe
                 var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
                 if (line == ShowCommand) onShow();
                 else if (line == QuitCommand) onQuit();
+                else if (PipeCommand.TryParseToggleAt(line, out var edge, out var x, out var y)) onToggleAt(edge, x, y); // lo manda ZeroBar
             }
             catch (OperationCanceledException) { break; }
             catch (IOException) { /* cliente se fue; seguir escuchando */ }

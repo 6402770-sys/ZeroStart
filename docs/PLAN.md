@@ -182,3 +182,14 @@ Probado:
 - Desinstalación en silencio y la interactiva del usuario con el ayudante instalado: deja todo limpio y conserva los datos.
 
 En el primer intento interactivo, el valor Run quedó apuntando a la copia vieja, y en la reproducción no pasó. Por eso el instalador ahora lo escribe directamente.
+
+### Z1 Integración con ZeroBar (2026-12-05, T12 de ZeroBar)
+ZeroBar (`..\ZeroBar`, barra de tareas de reemplazo) manda por el pipe `ZeroStart.Show` la línea `toggle-at bottom|top <x> <y>`
+(píxeles físicos: centro de su botón Zero y borde interno de la barra). `Core/Windowing/AnchoredPlacement` parsea y calcula: la
+launcher se centra en x a 12 DIP de y (encima con bottom, debajo con top), clampeada al work area del monitor del punto con
+12 DIP a los lados; si está visible, se oculta (mismo guard de 300 ms que `Toggle`). Con top la apertura entra desde arriba
+(`Motion.Open(..., fromY)`). Los caminos sin ancla (tecla Win, tray, `show`) eligen el borde con `Core/Windowing/DefaultEdge`:
+reserva solo arriba en el work area → arriba; solo abajo → abajo; si no se puede decidir, el último borde de `toggle-at` (en
+memoria) o abajo. Probado en vivo con el usuario (build de desarrollo en lugar de la instalada, después restaurada): clic en el
+botón Zero y tecla Win, con la barra arriba y abajo. 1019 tests. Falta del lado ZeroStart (T12b de ZeroBar): tema compartido
+`%LOCALAPPDATA%\Zero\theme.json`. La versión instalada (1.0.2) todavía no entiende `toggle-at`: hace falta una release.
