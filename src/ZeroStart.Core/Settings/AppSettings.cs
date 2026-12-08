@@ -54,8 +54,11 @@ public sealed record GeneralSettings
     /// <summary>Idioma de la interfaz: "System" (el de Windows), "es" o "en" (ver <see cref="Localization.L"/>). Cambiarlo pide reiniciar.</summary>
     public string Language { get; set; } = Localization.L.System;
 
-    /// <summary>Fondo de la launcher: "Solid" (default, render por software y bajo consumo), "Acrylic" o "Mica" (render por hardware, ~30 MB más; ver <see cref="Appearance.Backdrop"/>). Un valor desconocido cuenta como Solid.</summary>
-    public string Backdrop { get; set; } = Appearance.Backdrop.Solid;
+    /// <summary>Fondo de la launcher: "Transparent" (default de fábrica), "Acrylic" o "Mica" (render por hardware, ~30 MB más) o "Solid" (render por software y bajo consumo; ver <see cref="Appearance.Backdrop"/>). Un valor desconocido cuenta como Solid.</summary>
+    public string Backdrop { get; set; } = Appearance.Backdrop.Transparent;
+
+    /// <summary>Opacidad (%) del tinte con el fondo Transparente: 0 a 80 (se acota al usarla; ver <see cref="Appearance.Backdrop.ClampTransparentOpacity"/>). Solo de ZeroStart: no va en theme.json.</summary>
+    public int TransparentOpacity { get; set; } = Appearance.Backdrop.DefaultTransparentOpacity;
 
     /// <summary>Animaciones de la interfaz (apertura, aparición escalonada, hover, transiciones).</summary>
     public bool Animations { get; set; } = true;

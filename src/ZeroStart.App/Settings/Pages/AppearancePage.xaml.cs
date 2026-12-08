@@ -23,10 +23,13 @@ public partial class AppearancePage : Page
         }
         switch (Backdrop.Parse(ctx.Current.General.Backdrop))
         {
+            case BackdropKind.Transparent: BackdropTransparent.IsChecked = true; break;
             case BackdropKind.Acrylic: BackdropAcrylic.IsChecked = true; break;
             case BackdropKind.Mica: BackdropMica.IsChecked = true; break;
             default: BackdropSolid.IsChecked = true; break;
         }
+        OpacitySlider.Value = Backdrop.ClampTransparentOpacity(ctx.Current.General.TransparentOpacity);
+        OpacityValue.Text = $"{(int)OpacitySlider.Value} %";
         AnimToggle.IsChecked = ctx.Current.General.Animations;
         RefreshAnimWarning();
         RefreshInfo();
@@ -76,11 +79,20 @@ public partial class AppearancePage : Page
     private void Backdrop_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        var kind = BackdropAcrylic.IsChecked == true ? BackdropKind.Acrylic : BackdropMica.IsChecked == true ? BackdropKind.Mica : BackdropKind.Solid;
+        var kind = BackdropTransparent.IsChecked == true ? BackdropKind.Transparent : BackdropAcrylic.IsChecked == true ? BackdropKind.Acrylic : BackdropMica.IsChecked == true ? BackdropKind.Mica : BackdropKind.Solid;
         string v = Backdrop.ToSetting(kind);
         RestartError.Visibility = Visibility.Collapsed;
         _ctx.Update(s => s with { General = s.General with { Backdrop = v } });
         RefreshInfo();
+    }
+
+    private void Opacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (OpacityValue is null) return; // durante InitializeComponent
+        int v = Backdrop.ClampTransparentOpacity((int)Math.Round(e.NewValue));
+        OpacityValue.Text = $"{v} %";
+        if (_loading) return;
+        _ctx.Update(s => s with { General = s.General with { TransparentOpacity = v } });
     }
 
     private void Anim_Changed(object sender, RoutedEventArgs e)
@@ -96,6 +108,7 @@ public partial class AppearancePage : Page
         var a = AppearanceService.Current;
         var setting = a?.Setting ?? Backdrop.Parse(_ctx.Current.General.Backdrop);
         GpuInfo.IsOpen = Backdrop.NeedsHardware(setting);
+        OpacityCard.Visibility = setting == BackdropKind.Transparent ? Visibility.Visible : Visibility.Collapsed;
         bool restart = a?.RestartRequired ?? false;
         RestartHost.Visibility = restart ? Visibility.Visible : Visibility.Collapsed;
         if (!restart) RestartError.Visibility = Visibility.Collapsed;

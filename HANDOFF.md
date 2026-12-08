@@ -12,6 +12,12 @@ Leer esto primero. Se actualiza al cerrar cada tarea.
 MVP completo, T1 a T13 (scaffold, hook de Win, UI, motor, apps, calculadora, comandos/web, archivos, portapapeles, ventanas, snippets, configuración, arranque/onboarding/ícono/README) más el arreglo del fuzzy, F1 (arreglos de la prueba manual), F2 (atajos y prefijos configurables), F3 (rediseño completo), F4 (indexación Liviano/Completo, DB a prueba de corrupción, páginas de Configuración de Windows, aviso de animaciones) y F5 (modo "Anclar apps", acciones como el menú contextual de Windows 11, explorar carpetas desde la búsqueda) y F6 (español e inglés). F3a: launcher (fondo Sólido/Acrílico/Mica, `Motion`, paleta de categorías, Inicio nuevo, resultados, drill-in y panel). F3b: configuración y onboarding (`PageHeader`, transición entre páginas, Apariencia con vista previa en vivo, tiles de tema y fondo y "Reiniciar ahora"). 942 tests en verde (F6), Release sin warnings. Métricas en README y PLAN; con el fondo Sólido (default) todo cumple el presupuesto. Acrílico/Mica ocupan 95/101 MB privados ocultos, por encima de los 70 MB del presupuesto: es el costo aceptado de esa opción.
 
 ## Próximo paso
+- **2026-12-08: fondo Transparente (commit "Fondo Transparente", SIN release; probado en vivo 2026-12-08: la launcher se ve translúcida con sombra en el texto;
+  sobre una ventana con mucho texto, al 45 % el texto de atrás competía: el usuario pidió subir el default a 60 %, hecho).** Pedido del usuario (Acrílico/Mica no le convencen). Se SUMA
+  `BackdropKind.Transparent` (render por hardware, DWMSBT_NONE, ~+30 MB como Acrílico) y es el default de fábrica; tinte propio
+  `General.TransparentOpacity` 60 % (0–80; opaco si Windows apagó la transparencia); sombra de legibilidad en `Root`, sin `PanelShadow`.
+  Configuración/onboarding se ven como Acrílico con Transparente. 1098 tests en verde. Falta: prueba en vivo (Solid → Transparent pide
+  reinicio), revisar fluidez del scroll con la sombra, release. Detalle en PLAN § Decisiones 2026-12-08.
 - **Z2 hecho (2026-12-06), SIN release: la tecla Win abre anclada al botón Zero de ZeroBar.** `ZeroBarClient` pregunta
   `get-start-anchor` al pipe `ZeroBar.Control` (≤ 50 ms, sin pipe = default al instante); `LauncherWindow.Toggle/ShowFromPipe` usan
   la respuesta (`_showVersion` descarta consultas viejas). Parser en `Core/Windowing/AnchoredPlacement`. SPEC § Pipes e integración

@@ -29,6 +29,9 @@ public static class WindowAppearance
     private static void ApplyNow(FluentWindow window, Border tint, AppearanceService appearance)
     {
         var kind = appearance.Effective;
+        // Configuración y onboarding tienen su propio fondo: con Transparente (que sin sombra de legibilidad no es legible en ventanas
+        // con tanto texto) se ven como con Acrílico.
+        if (kind == BackdropKind.Transparent) kind = BackdropKind.Acrylic;
         bool dark = appearance.IsDark;
         nint hwnd = new WindowInteropHelper(window).Handle;
 

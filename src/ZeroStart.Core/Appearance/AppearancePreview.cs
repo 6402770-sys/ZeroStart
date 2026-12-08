@@ -9,8 +9,9 @@ namespace ZeroStart.Core.Appearance;
 public static class AppearancePreview
 {
     /// <summary>Opacidad de la mini launcher de la vista previa según el fondo elegido (así se nota el "escritorio" detrás).</summary>
-    public static double SurfaceOpacity(BackdropKind kind) => kind switch
+    public static double SurfaceOpacity(BackdropKind kind, int transparentOpacity = Backdrop.DefaultTransparentOpacity) => kind switch
     {
+        BackdropKind.Transparent => Backdrop.ClampTransparentOpacity(transparentOpacity) / 100.0,
         BackdropKind.Acrylic => 0.78,
         BackdropKind.Mica => 0.90,
         _ => 1.0,

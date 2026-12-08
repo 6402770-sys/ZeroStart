@@ -8,7 +8,7 @@ namespace ZeroStart.Platform.Windowing;
 public static class WindowEffects
 {
     /// <summary>
-    /// Fondo del sistema (DWMWA_SYSTEMBACKDROP_TYPE): Acrílico = TRANSIENTWINDOW (3), Mica = MAINWINDOW (2), Sólido = NONE (1).
+    /// Fondo del sistema (DWMWA_SYSTEMBACKDROP_TYPE): Acrílico = TRANSIENTWINDOW (3), Mica = MAINWINDOW (2), Sólido y Transparente = NONE (1).
     /// También esquinas redondeadas y modo oscuro/claro. Se puede llamar de nuevo para cambiar entre Acrílico y Mica en caliente.
     /// </summary>
     public static unsafe void ApplyBackdrop(nint hwnd, BackdropKind kind, bool dark)
@@ -19,7 +19,7 @@ public static class WindowEffects
         {
             BackdropKind.Acrylic => 3, // DWMSBT_TRANSIENTWINDOW
             BackdropKind.Mica => 2,    // DWMSBT_MAINWINDOW
-            _ => 1,                    // DWMSBT_NONE
+            _ => 1,                    // DWMSBT_NONE (Sólido y Transparente: en Transparente lo que WPF pinta con alpha deja ver lo de atrás)
         };
         PInvoke.DwmSetWindowAttribute(h, DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(int));
         int corner = 2; // DWMWCP_ROUND

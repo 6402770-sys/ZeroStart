@@ -8,12 +8,13 @@ namespace ZeroStart.App.Visuals;
 /// <summary>
 /// Estado de apariencia de toda la app (fondo, tema, animaciones), reutilizable por la launcher y por la configuración/onboarding (F3b).
 /// El modo de render (software u hardware) se fija al arrancar el proceso según el fondo: cambiar entre Sólido y Acrílico/Mica
-/// pide reiniciar (<see cref="RestartRequired"/>, <see cref="AppRestart"/>); entre Acrílico y Mica el cambio es en caliente.
+/// pide reiniciar (<see cref="RestartRequired"/>, <see cref="AppRestart"/>); entre Transparente, Acrílico y Mica el cambio es en caliente.
 /// </summary>
 public sealed class AppearanceService
 {
     private readonly Dispatcher _ui;
     private BackdropKind _setting;
+    private int _transparentOpacity;
     private string _theme;
 
     /// <summary>Instancia de la app (la fija App al arrancar, como IconImageCache.Instance).</summary>
@@ -24,6 +25,7 @@ public sealed class AppearanceService
         _ui = ui;
         StartedWithHardware = startedWithHardware;
         _setting = Backdrop.Parse(general.Backdrop);
+        _transparentOpacity = Backdrop.ClampTransparentOpacity(general.TransparentOpacity);
         _theme = general.Theme;
         IsDark = ThemeService.IsDark(_theme);
         Animations = general.Animations;
@@ -36,6 +38,9 @@ public sealed class AppearanceService
 
     /// <summary>Fondo elegido en los settings.</summary>
     public BackdropKind Setting => _setting;
+
+    /// <summary>Opacidad (%) del tinte del fondo Transparente, ya acotada a 0 a 80.</summary>
+    public int TransparentOpacity => _transparentOpacity;
 
     /// <summary>Fondo que se ve ahora (Sólido hasta reiniciar si el proceso arrancó por software).</summary>
     public BackdropKind Effective => Backdrop.Effective(_setting, StartedWithHardware);
@@ -70,6 +75,8 @@ public sealed class AppearanceService
 
         var kind = Backdrop.Parse(s.General.Backdrop);
         if (kind != _setting) { _setting = kind; changed = true; }
+        int opacity = Backdrop.ClampTransparentOpacity(s.General.TransparentOpacity);
+        if (opacity != _transparentOpacity) { _transparentOpacity = opacity; changed = true; }
 
         if (s.General.Animations != Animations)
         {

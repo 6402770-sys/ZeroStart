@@ -13,6 +13,13 @@ public sealed class AppearancePreviewTests
     public void SurfaceOpacity_PorFondo(BackdropKind kind, double expected) =>
         AppearancePreview.SurfaceOpacity(kind).Should().Be(expected);
 
+    [Theory]
+    [InlineData(45, 0.45)]
+    [InlineData(0, 0.0)]
+    [InlineData(150, 0.80)]
+    public void SurfaceOpacity_Transparente_UsaLaOpacidadAcotada(int percent, double expected) =>
+        AppearancePreview.SurfaceOpacity(BackdropKind.Transparent, percent).Should().BeApproximately(expected, 1e-9);
+
     [Fact]
     public void SurfaceOpacity_MenosOpacoCuantoMasTranslucido()
     {

@@ -36,7 +36,7 @@ public partial class LivePreview : UserControl
     {
         var a = AppearanceService.Current;
         bool dark = a?.IsDark ?? true;
-        Surface.Opacity = AppearancePreview.SurfaceOpacity(a?.Setting ?? BackdropKind.Solid);
+        Surface.Opacity = AppearancePreview.SurfaceOpacity(a?.Setting ?? BackdropKind.Solid, a?.TransparentOpacity ?? Backdrop.DefaultTransparentOpacity);
 
         var dev = CategoryBrushes.For("Desarrollo", dark);
         Card1.Background = dev.Tint;

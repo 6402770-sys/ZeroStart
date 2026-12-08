@@ -29,6 +29,17 @@ public static class ThemeService
         catch { return false; }
     }
 
+    /// <summary>Efectos de transparencia de Windows (Personalize\EnableTransparency); sin el valor o ante un error cuenta como prendida.</summary>
+    public static bool WindowsTransparencyEnabled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return Backdrop.WindowsTransparencyEnabled(key?.GetValue("EnableTransparency") as int?);
+        }
+        catch { return true; }
+    }
+
     /// <summary>
     /// Fija el acento del tema compartido: "#RRGGBB" válido = ese color; "System", vacío o inválido = el de Windows. No aplica nada:
     /// llamar a <see cref="Apply"/> después. Devuelve true si cambió.

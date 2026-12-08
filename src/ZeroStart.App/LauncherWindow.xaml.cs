@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
+using ZeroStart.App.Settings;
 using ZeroStart.App.ViewModels;
 using ZeroStart.App.Visuals;
 using ZeroStart.Core.Appearance;
@@ -23,6 +24,9 @@ public partial class LauncherWindow : Window
     private const string PinFormat = "zs-pin";
 
     private static readonly DropShadowEffect PanelShadow = FrozenShadow();
+    // Sombra de legibilidad del fondo Transparente: una sola, sobre todo el contenido (Root); negra en oscuro, blanca en claro.
+    private static readonly DropShadowEffect ReadabilityShadowDark = FrozenReadabilityShadow(Colors.Black);
+    private static readonly DropShadowEffect ReadabilityShadowLight = FrozenReadabilityShadow(Colors.White);
 
     private readonly LauncherViewModel _vm;
     private readonly AppearanceService _appearance;
@@ -37,6 +41,13 @@ public partial class LauncherWindow : Window
     private Point _lastMouse;
     private bool _wasSubView;
     private bool _menuOpen;
+
+    private static DropShadowEffect FrozenReadabilityShadow(Color color)
+    {
+        var e = new DropShadowEffect { Color = color, BlurRadius = 4, ShadowDepth = 1, Direction = 270, Opacity = 0.6 };
+        e.Freeze();
+        return e;
+    }
 
     private static DropShadowEffect FrozenShadow()
     {
@@ -72,8 +83,8 @@ public partial class LauncherWindow : Window
     }
 
     /// <summary>
-    /// Fondo del sistema (Acrílico/Mica/Sólido), modo oscuro/claro de DWM y capa de tinte de legibilidad. Se llama al crear la
-    /// ventana y en cada cambio de tema o fondo (Acrílico ↔ Mica es en caliente; con Sólido el render por software impide el fondo del sistema).
+    /// Fondo del sistema (Transparente/Acrílico/Mica/Sólido), modo oscuro/claro de DWM y capa de tinte de legibilidad. Se llama al crear la
+    /// ventana y en cada cambio de tema o fondo (entre Transparente, Acrílico y Mica es en caliente; con Sólido el render por software impide el fondo del sistema).
     /// </summary>
     private void ApplyAppearance()
     {
@@ -81,13 +92,23 @@ public partial class LauncherWindow : Window
         bool dark = _appearance.IsDark;
         WindowEffects.ApplyBackdrop(_hwnd, kind, dark);
 
-        var surface = CategoryPalette.Surface(dark);
-        var tint = new SolidColorBrush(Color.FromArgb((byte)Math.Round(Backdrop.TintAlpha(kind) * 255), surface.R, surface.G, surface.B));
+        ApplyTint();
+
+        // La sombra del panel solo con render por hardware (en Sólido, sin sombra); en Transparente tampoco: ensuciaría lo que se ve a través.
+        PanelCard.Effect = kind is BackdropKind.Solid or BackdropKind.Transparent ? null : PanelShadow;
+        // Sombra de legibilidad: solo en Transparente, un único efecto sobre el contenido (Root, por encima de BackdropTint).
+        Root.Effect = kind == BackdropKind.Transparent ? (dark ? ReadabilityShadowDark : ReadabilityShadowLight) : null;
+    }
+
+    /// <summary>Capa de tinte de legibilidad (superficie del tema con la opacidad del fondo; en Transparente, la elegida o 1 si Windows apagó la transparencia).</summary>
+    private void ApplyTint()
+    {
+        var kind = _appearance.Effective;
+        var surface = CategoryPalette.Surface(_appearance.IsDark);
+        bool winTransparency = kind != BackdropKind.Transparent || ThemeService.WindowsTransparencyEnabled();
+        var tint = new SolidColorBrush(Color.FromArgb((byte)Math.Round(Backdrop.TintAlpha(kind, _appearance.TransparentOpacity, winTransparency) * 255), surface.R, surface.G, surface.B));
         tint.Freeze();
         BackdropTint.Background = tint;
-
-        // La sombra del panel solo con render por hardware (en Sólido, sin sombra).
-        PanelCard.Effect = kind == BackdropKind.Solid ? null : PanelShadow;
     }
 
     // Pedidos de mostrar sin ancla propia (tecla Win, atajo, pipe "show"): antes de mostrar se le pregunta a ZeroBar dónde está el botón
@@ -161,6 +182,7 @@ public partial class LauncherWindow : Window
         _showVersion++; // cualquier consulta pendiente queda obsoleta
         _showPending = false;
         _previous.Capture(_hwnd); // la ventana que tenía el foco, para pegar de vuelta ahí
+        if (_appearance.Effective == BackdropKind.Transparent) ApplyTint(); // el usuario pudo apagar la transparencia de Windows con la app abierta
         _vm.OnShown();
         _wasSubView = _vm.IsSubView;
         if (place is null)

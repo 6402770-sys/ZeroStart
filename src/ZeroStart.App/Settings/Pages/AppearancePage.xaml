@@ -93,6 +93,16 @@
         <!-- Fondo -->
         <TextBlock Text="{l:T 'Fondo', 'Backdrop'}" Style="{StaticResource GroupHeader}" />
         <StackPanel Orientation="Horizontal" PreviewKeyDown="Tiles_PreviewKeyDown">
+            <RadioButton x:Name="BackdropTransparent" GroupName="backdrop" Style="{StaticResource ChoiceTile}" Height="124" AutomationProperties.Name="{l:T 'Transparente', 'Transparent'}" Checked="Backdrop_Checked">
+                <StackPanel>
+                    <Border Width="116" Height="58" CornerRadius="6" Background="{x:Static s:DesktopBrush.Instance}">
+                        <s:MiniWindow Width="92" Height="42" Surface="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                      Bar="{DynamicResource ControlStrongStrokeColorDefaultBrush}" SurfaceOpacity="0.45" />
+                    </Border>
+                    <TextBlock Text="{l:T 'Transparente', 'Transparent'}" Style="{StaticResource TileName}" />
+                    <TextBlock Text="{l:T 'Se ve lo de atrás', 'See-through'}" Style="{StaticResource TileDesc}" />
+                </StackPanel>
+            </RadioButton>
             <RadioButton x:Name="BackdropSolid" GroupName="backdrop" Style="{StaticResource ChoiceTile}" Height="124" AutomationProperties.Name="{l:T 'Sólido', 'Solid'}" Checked="Backdrop_Checked">
                 <StackPanel>
                     <Border Width="116" Height="58" CornerRadius="6" Background="{x:Static s:DesktopBrush.Instance}">
@@ -125,8 +135,21 @@
             </RadioButton>
         </StackPanel>
 
+        <!-- Opacidad del fondo: solo con Transparente; la launcher abierta y la vista previa se actualizan en caliente. -->
+        <s:SettingCard x:Name="OpacityCard" Margin="0,12,0,4" Visibility="Collapsed"
+                       Title="{l:T 'Opacidad del fondo', 'Backdrop opacity'}"
+                       Description="{l:T 'Cuánto tapa el fondo lo que hay detrás (0 a 80 %).', 'How much the backdrop covers what is behind it (0 to 80%).'}">
+            <StackPanel Orientation="Horizontal">
+                <Slider x:Name="OpacitySlider" Width="200" Minimum="0" Maximum="80" TickFrequency="5" IsSnapToTickEnabled="True"
+                        VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Opacidad del fondo', 'Backdrop opacity'}"
+                        ValueChanged="Opacity_ValueChanged" />
+                <TextBlock x:Name="OpacityValue" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </s:SettingCard>
+
         <ui:InfoBar x:Name="GpuInfo" Severity="Informational" IsClosable="False" IsOpen="False" Margin="0,12,0,0"
-                    Title="" Message="{l:T 'Acrílico y Mica usan la GPU: ZeroStart ocupa unos 30 MB más de memoria.', 'Acrylic and Mica use the GPU: ZeroStart takes about 30 MB more memory.'}" />
+                    Title="" Message="{l:T 'Transparente, Acrílico y Mica usan la GPU: ZeroStart ocupa unos 30 MB más de memoria.', 'Transparent, Acrylic and Mica use the GPU: ZeroStart takes about 30 MB more memory.'}" />
         <!-- La plantilla de InfoBar no muestra contenido: el botón va superpuesto a la derecha de la barra. -->
         <Grid x:Name="RestartHost" Margin="0,8,0,0" Visibility="Collapsed">
             <ui:InfoBar Severity="Warning" IsClosable="False" IsOpen="True" Title=""

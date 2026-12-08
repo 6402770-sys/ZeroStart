@@ -12,7 +12,7 @@ public enum ThemeFileStatus { Missing, Invalid, Ok }
 
 /// <summary>
 /// Tema compartido por ZeroBar y ZeroStart: <c>%LOCALAPPDATA%\Zero\theme.json</c>,
-/// <c>{ "version": 1, "mode": "System|Light|Dark", "accent": "#RRGGBB|System", "backdrop": "Solid|Acrylic|Mica" }</c>.
+/// <c>{ "version": 1, "mode": "System|Light|Dark", "accent": "#RRGGBB|System", "backdrop": "Transparent|Solid|Acrylic|Mica" }</c>.
 /// Lectura tolerante campo por campo: valores desconocidos dan el default de ese campo. Nunca lanza ni renombra el archivo
 /// (es de las dos apps). Escritura atómica que conserva las propiedades que esta versión no conoce.
 /// </summary>
@@ -30,7 +30,7 @@ public sealed record ZeroTheme
     /// <summary>"#RRGGBB" (mayúsculas) o <see cref="SystemAccent"/>.</summary>
     public string Accent { get; init; } = SystemAccent;
 
-    public BackdropKind Backdrop { get; init; } = BackdropKind.Solid;
+    public BackdropKind Backdrop { get; init; } = BackdropKind.Transparent;
 
     private static readonly JsonDocumentOptions DocOptions = new()
     {
@@ -108,7 +108,8 @@ public sealed record ZeroTheme
     {
         Mode = ParseMode(GetString(root, "mode")),
         Accent = TryNormalizeHexColor(GetString(root, "accent"), out string hex) ? hex : SystemAccent,
-        Backdrop = BackdropText.Parse(GetString(root, "backdrop")),
+        // Campo ausente (o que no es texto): el default de fábrica; texto desconocido: Sólido (ver Backdrop.Parse).
+        Backdrop = GetString(root, "backdrop") is { } backdrop ? BackdropText.Parse(backdrop) : Default.Backdrop,
     };
 
     internal static ZeroThemeMode ParseMode(string? value) => value?.Trim().ToLowerInvariant() switch

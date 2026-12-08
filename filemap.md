@@ -146,7 +146,7 @@ src/ZeroStart.Core/Shortcuts/ShortcutText.cs — texto canónico de atajos ("Ctr
 src/ZeroStart.Core/Shortcuts/ShortcutValidator.cs — validación pura de prefijos (sin ambigüedad con texto normal, sin choques) y atajos (modificador, duplicados, Ctrl+1…9 reservado)
 src/ZeroStart.Core/Shortcuts/ShortcutMap.cs — valores efectivos (override o default), se reconstruye con SettingsStore.Changed y dispara Changed solo si algo cambió; ChipFor(texto)
 tests/ZeroStart.Core.Tests/Shortcuts/ShortcutTests.cs — validador, mapa, settings viejo, motor con prefijo cambiado y provider con atajo cambiado
-src/ZeroStart.Core/Appearance/BackdropKind.cs — BackdropKind (Acrylic/Mica/Solid) + Backdrop (Parse, Effective, RestartRequired, TintAlpha)
+src/ZeroStart.Core/Appearance/BackdropKind.cs — BackdropKind (Transparent/Acrylic/Mica/Solid) + Backdrop (Parse, Effective, RestartRequired, TintAlpha con la opacidad de Transparente, transparencia de Windows)
 src/ZeroStart.Core/Appearance/CategoryPalette.cs — paleta de categorías (color, tinte 16 %/12 %, texto) y superficies oscura/clara
 src/ZeroStart.Core/Appearance/ColorMath.cs — Rgb, mezcla, aclarar/oscurecer y contraste WCAG (puro)
 src/ZeroStart.Core/Home/Greeting.cs — saludo por hora, primer nombre y fecha es-AR del Inicio

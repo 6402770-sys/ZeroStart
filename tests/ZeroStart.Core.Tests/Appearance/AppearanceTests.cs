@@ -59,6 +59,9 @@ public sealed class BackdropTests
 {
     [Theory]
     [InlineData("Acrylic", BackdropKind.Acrylic)]
+    [InlineData("Transparent", BackdropKind.Transparent)]
+    [InlineData("transparent", BackdropKind.Transparent)]
+    [InlineData(" TRANSPARENT ", BackdropKind.Transparent)]
     [InlineData("Mica", BackdropKind.Mica)]
     [InlineData("mica", BackdropKind.Mica)]
     [InlineData("Solid", BackdropKind.Solid)]
@@ -82,6 +85,65 @@ public sealed class BackdropTests
     }
 
     [Fact]
+    public void Transparent_ToSetting_RoundTrips_AndNeedsHardware()
+    {
+        Backdrop.ToSetting(BackdropKind.Transparent).Should().Be("Transparent");
+        foreach (var k in Enum.GetValues<BackdropKind>()) Backdrop.Parse(Backdrop.ToSetting(k)).Should().Be(k);
+        Backdrop.NeedsHardware(BackdropKind.Transparent).Should().BeTrue();
+        Backdrop.Effective(BackdropKind.Transparent, startedWithHardware: false).Should().Be(BackdropKind.Solid);
+        Backdrop.Effective(BackdropKind.Transparent, startedWithHardware: true).Should().Be(BackdropKind.Transparent);
+    }
+
+    [Fact]
+    public void RestartRequired_Transparent_AgainstSolidAndOtherHardwareModes()
+    {
+        Backdrop.RestartRequired(BackdropKind.Transparent, startedWithHardware: false).Should().BeTrue();  // Sólido → Transparente
+        Backdrop.RestartRequired(BackdropKind.Solid, startedWithHardware: true).Should().BeTrue();         // Transparente → Sólido
+        Backdrop.RestartRequired(BackdropKind.Transparent, startedWithHardware: true).Should().BeFalse();  // Acrílico/Mica → Transparente
+        Backdrop.RestartRequired(BackdropKind.Acrylic, startedWithHardware: true).Should().BeFalse();      // Transparente → Acrílico
+    }
+
+    [Theory]
+    [InlineData(0, 0.0)]
+    [InlineData(45, 0.45)]
+    [InlineData(80, 0.80)]
+    [InlineData(95, 0.80)]
+    [InlineData(-10, 0.0)]
+    public void TintAlpha_Transparent_UsesOpacity_Clamped(int percent, double expected) =>
+        Backdrop.TintAlpha(BackdropKind.Transparent, percent).Should().BeApproximately(expected, 1e-9);
+
+    [Fact]
+    public void TintAlpha_Transparent_DefaultIs60_AndSolidStaysOpaque()
+    {
+        Backdrop.TintAlpha(BackdropKind.Transparent).Should().BeApproximately(0.60, 1e-9);
+        Backdrop.TintAlpha(BackdropKind.Solid, 10).Should().Be(1.0);
+        Backdrop.TintAlpha(BackdropKind.Acrylic, 10).Should().Be(0.55);
+    }
+
+    [Fact]
+    public void TintAlpha_Transparent_WithWindowsTransparencyOff_IsOpaque()
+    {
+        Backdrop.TintAlpha(BackdropKind.Transparent, 0, windowsTransparency: false).Should().Be(1.0);
+        Backdrop.TintAlpha(BackdropKind.Transparent, 45, windowsTransparency: false).Should().Be(1.0);
+        Backdrop.TintAlpha(BackdropKind.Transparent, 45, windowsTransparency: true).Should().BeApproximately(0.45, 1e-9);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public void WindowsTransparencyEnabled_OnlyZeroTurnsItOff(int? value, bool expected) =>
+        Backdrop.WindowsTransparencyEnabled(value).Should().Be(expected);
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(45, 45)]
+    [InlineData(80, 80)]
+    [InlineData(200, 80)]
+    public void ClampTransparentOpacity(int input, int expected) => Backdrop.ClampTransparentOpacity(input).Should().Be(expected);
+
+    [Fact]
     public void TintAlpha() 
     {
         Backdrop.TintAlpha(BackdropKind.Acrylic).Should().Be(0.55);
@@ -99,7 +161,8 @@ public sealed class AppearanceSettingsTests : IDisposable
     public void Defaults() 
     {
         var g = new GeneralSettings();
-        g.Backdrop.Should().Be("Solid");
+        g.Backdrop.Should().Be("Transparent");
+        g.TransparentOpacity.Should().Be(60);
         g.Animations.Should().BeTrue();
     }
 
@@ -111,8 +174,22 @@ public sealed class AppearanceSettingsTests : IDisposable
         var s = new SettingsStore(path).Load();
         s.General.Theme.Should().Be("Dark");
         s.General.WinKeyEnabled.Should().BeFalse();
-        s.General.Backdrop.Should().Be("Solid");
+        s.General.Backdrop.Should().Be("Transparent");
+        s.General.TransparentOpacity.Should().Be(60);
         s.General.Animations.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TransparentOpacity_RoundTrips_AndUnknownBackdropStaysSolid()
+    {
+        string path = Path.Combine(_dir, "settings.json");
+        var store = new SettingsStore(path);
+        store.Load();
+        store.Update(s => s with { General = s.General with { Backdrop = "Transparent", TransparentOpacity = 70 } });
+        var again = new SettingsStore(path).Load();
+        again.General.Backdrop.Should().Be("Transparent");
+        again.General.TransparentOpacity.Should().Be(70);
+        Backdrop.Parse("Cristal").Should().Be(BackdropKind.Solid);
     }
 
     [Fact]

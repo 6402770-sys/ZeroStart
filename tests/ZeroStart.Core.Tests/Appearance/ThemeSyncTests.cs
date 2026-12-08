@@ -98,8 +98,10 @@ public class ThemeSyncTests
     {
         foreach (var st in new[] { ThemeFileStatus.Missing, ThemeFileStatus.Invalid })
         {
-            ThemeSync.OnSettingsChanged(st, ZeroTheme.Default, G()).IsNoOp.Should().BeTrue(); // un setting ajeno no recrea el archivo
-            ThemeSync.OnSettingsChanged(st, ZeroTheme.Default, G("Light", "Solid")).WriteFile.Should().Be(F(ZeroThemeMode.Light));
+            // El default del archivo es Transparente: un setting ajeno (mismos Tema y Fondo) no recrea el archivo.
+            ThemeSync.OnSettingsChanged(st, ZeroTheme.Default, G(backdrop: "Transparent")).IsNoOp.Should().BeTrue();
+            ThemeSync.OnSettingsChanged(st, ZeroTheme.Default, G("Light", "Transparent")).WriteFile.Should().Be(F(ZeroThemeMode.Light, BackdropKind.Transparent));
+            ThemeSync.OnSettingsChanged(st, ZeroTheme.Default, G(backdrop: "Solid")).WriteFile.Should().Be(F(backdrop: BackdropKind.Solid));
         }
     }
 

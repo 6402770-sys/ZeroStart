@@ -50,6 +50,29 @@ public sealed class ZeroThemeTests : IDisposable
     }
 
     [Fact]
+    public void Default_IsTransparent_AndReadsTransparentCaseInsensitive()
+    {
+        ZeroTheme.Default.Backdrop.Should().Be(BackdropKind.Transparent);
+        WriteRaw("""{ "version": 1, "backdrop": "transparent" }""");
+        ZeroTheme.TryRead(FilePath, out var t).Should().Be(ThemeFileStatus.Ok);
+        t.Backdrop.Should().Be(BackdropKind.Transparent);
+        WriteRaw("""{ "version": 1, "mode": "Dark" }""");
+        ZeroTheme.TryRead(FilePath, out var noField).Should().Be(ThemeFileStatus.Ok);
+        noField.Backdrop.Should().Be(BackdropKind.Transparent); // sin el campo: default de fábrica
+        WriteRaw("""{ "version": 1, "backdrop": "Cristal" }""");
+        ZeroTheme.TryRead(FilePath, out var weird).Should().Be(ThemeFileStatus.Ok);
+        weird.Backdrop.Should().Be(BackdropKind.Solid); // desconocido: Sólido
+    }
+
+    [Fact]
+    public void Transparent_RoundTrip_WritesExactText()
+    {
+        new ZeroTheme { Backdrop = BackdropKind.Transparent }.Save(FilePath);
+        File.ReadAllText(FilePath).Should().Contain("\"backdrop\": \"Transparent\"");
+        ZeroTheme.Load(FilePath).Backdrop.Should().Be(BackdropKind.Transparent);
+    }
+
+    [Fact]
     public void UnknownOrMissingFields_FallBackFieldByField()
     {
         WriteRaw("""{ "mode": "Purple", "accent": "azul", "backdrop": "Acrylic" }""");

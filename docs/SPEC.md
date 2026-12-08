@@ -114,6 +114,20 @@ VS Code→Desarrollo, Steam→Juegos, etc.), 4) "Otros". Categorías por defecto
 Multimedia, Productividad, Creatividad, Sistema, Otros**. El usuario puede mover apps entre categorías y
 renombrar, ocultar o reordenar las categorías.
 
+### Fondos de la launcher y tema compartido
+- Cuatro fondos (`General.Backdrop`): **Transparent** (default de fábrica), **Solid**, **Acrylic** y **Mica**. Transparente deja ver lo que hay detrás
+  sin desenfoque: DWM sin backdrop del sistema (`DWMSBT_NONE`) con el marco extendido, más un tinte de la superficie del tema cuya opacidad
+  es `General.TransparentOpacity` (entero en %, default 60, acotado a 0 a 80; solo de ZeroStart, no va en `theme.json`). Si Windows tiene
+  apagada la transparencia (`HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\EnableTransparency` = 0) el tinte es opaco.
+- Transparente, Acrílico y Mica usan render por hardware (~30 MB más); Sólido, por software. El modo de render se fija al arrancar: entre
+  Sólido y los otros se pide reiniciar; entre Transparente, Acrílico y Mica el cambio es en caliente.
+- Solo en Transparente: el panel de acciones no lleva sombra y todo el contenido de la launcher (por encima de la capa de tinte) lleva una única
+  sombra de legibilidad (negra en oscuro, blanca en claro; opacidad 0,6, desenfoque 4, profundidad 1, hacia abajo).
+- Configuración → Apariencia: tiles Transparente, Sólido, Acrílico y Mica; con Transparente, el control "Opacidad del fondo" (0 a 80 %) con
+  vista previa en vivo. Las ventanas de Configuración y de bienvenida tienen su propio fondo: con Transparente se ven como con Acrílico.
+- Contrato de `%LOCALAPPDATA%\Zero\theme.json` (compartido con ZeroBar): `"backdrop": "Transparent|Solid|Acrylic|Mica"` (sin distinguir
+  mayúsculas al leer; se escribe exactamente `Transparent`). Campo ausente = Transparent (default de fábrica); texto desconocido = Solid.
+
 ## Features del MVP
 
 | # | Feature | Detalle |
