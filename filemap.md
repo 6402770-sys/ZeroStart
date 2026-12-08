@@ -56,6 +56,7 @@ src/ZeroStart.Core/Calc/ — calculadora: Lexer, Parser (evaluación directa), U
 src/ZeroStart.Core/Clipboard/IClipboardWriter.cs — escribir texto al portapapeles (la implementa App/Platform)
 tests/ZeroStart.Core.Tests/Calc/ — 251 casos de calculadora
 src/ZeroStart.Core/Apps/IAppCatalog.cs — IAppCatalog (Apps, Changed) y AppEntry (Id "app:…", Name, Category, Icon, Prepared)
+src/ZeroStart.Core/Apps/RefreshScheduler.cs — coordinador puro de refrescos del catálogo: pendiente (nunca se pierde uno pedido en curso) y reintentos a los 2/5/15 s del último evento; reloj y temporizador inyectables (tests en Apps/RefreshSchedulerTests)
 src/ZeroStart.Core/Apps/IAppLauncher.cs — IAppLauncher: lanza una app del catálogo desde la vista Inicio (T5 lo implementa)
 src/ZeroStart.Core/Apps/Categories.cs — categorías por defecto con su glifo Fluent y GlyphFor
 src/ZeroStart.Core/Icons/IIconSource.cs — IIconSource: ruta de PNG por IconRef y tamaño (T5 lo implementa en Platform)
@@ -71,10 +72,10 @@ src/ZeroStart.App/ViewModels/RowViewModels.cs — view-models de filas/tiles/acc
 src/ZeroStart.Core/Apps/CategoryResolver.cs — categoría de una app: override → exe/AUMID exactos → carpeta Menú Inicio (Sistema) → keywords del nombre → "Accesorios" → Otros
 src/ZeroStart.Core/Apps/categories.json — tabla de reglas embebida (exe, prefijo AUMID, palabras del nombre) por categoría
 src/ZeroStart.Core/Apps/AppsProvider.cs — provider "apps": fuzzy (score mínimo 0.45), máx. 8; BuildActions (Abrir, admin, ubicación, desinstalar) compartido con la vista Inicio
-tests/ZeroStart.Core.Tests/Apps/ — tests de CategoryResolver y AppsProvider
+tests/ZeroStart.Core.Tests/Apps/ — tests de CategoryResolver, AppsProvider y RefreshScheduler
 src/ZeroStart.Platform/Shell/AppsFolderEnumerator.cs — enumera shell:AppsFolder (IShellItem, STA) con filtro de no-apps
 src/ZeroStart.Platform/Shell/StartMenuFolders.cs — mapa nombre de .lnk → carpeta de primer nivel del Menú Inicio
-src/ZeroStart.Platform/Shell/AppCatalog.cs — IAppCatalog en memoria; refresca por FileSystemWatcher (2 s) y por antigüedad (>10 min al mostrar)
+src/ZeroStart.Platform/Shell/AppCatalog.cs — IAppCatalog en memoria; refresca por watchers del Menú Inicio (.lnk y carpetas), eventos de PackageCatalog (MSIX) y por antigüedad (>1 min al mostrar), vía RefreshScheduler
 src/ZeroStart.Platform/Shell/IconService.cs — IIconSource: IShellItemImageFactory → PNG en %LOCALAPPDATA%\ZeroStart\icons (clave sha1_tamaño, 30 días)
 src/ZeroStart.Platform/Shell/PngWriter.cs — codificador PNG RGBA mínimo (sin WIC ni System.Drawing)
 src/ZeroStart.Platform/Shell/AppLauncher.cs — IAppLauncher: IApplicationActivationManager (MSIX) o explorer shell:AppsFolder\…; runas; abrir ubicación; Configuración
