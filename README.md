@@ -4,6 +4,8 @@ Un reemplazo del menú Inicio de Windows 11, al estilo Raycast: tocás la tecla 
 
 **[Descargar la última versión](https://github.com/6402770-sys/ZeroStart/releases/latest)** · [English below](#english)
 
+Combina con [ZeroBar](https://github.com/6402770-sys/ZeroBar), la barra de tareas hermana: su botón Zero y la tecla Windows abren ZeroStart pegado al botón.
+
 ## Features
 
 - **F1 Activación:** la tecla Windows sola (o Alt+Space, configurable) abre y cierra el launcher; Esc o perder el foco lo cierra. Ícono en la bandeja.
@@ -126,6 +128,8 @@ Se mide con `ZS_PERF=1` (escribe `%LOCALAPPDATA%\ZeroStart\perf.log`; sin esa va
 ## English
 
 ZeroStart is a Raycast-style replacement for the Windows 11 Start menu: tap the Windows key, start typing and find apps, files, commands, windows, clipboard history and snippets. Built with C# / .NET 10 / WPF, focused on very low CPU and RAM use without losing speed.
+
+Pairs with [ZeroBar](https://github.com/6402770-sys/ZeroBar), the sibling taskbar: its Zero button and the Windows key open ZeroStart anchored to the button.
 
 - **Download:** get `ZeroStart-Setup-<version>.exe` from [Releases](https://github.com/6402770-sys/ZeroStart/releases/latest) and run it. It installs per user, without administrator rights, and adds ZeroStart to Start and to Settings → Apps. Windows 11 23H2+ x64 is required. To update, run the new Setup. A portable zip is also available: extract it and keep the DLLs next to `ZeroStart.exe`. It is not code-signed, so SmartScreen may warn the first time: "More info" → "Run anyway".
 - **Language:** the UI follows your Windows language (Spanish or English); change it in Settings → General → Language.
